@@ -51,6 +51,11 @@ MATERIAL_BASIS: dict[str | None, str | None] = {
     "Company price": "firm_default",
     "Market estimate": "market_estimate",
     "Regional baseline": "class_average",
+    # The engine's own catalog figure, on the deterministic path. Same
+    # basis as the regional baseline because it is the same kind of
+    # claim -- what gear of this class costs, nobody quoted it -- and
+    # `class_average`'s 0.20 spread is what carries that into the range.
+    "Catalog estimate": "class_average",
     None: None,                 # nothing priced it; the line is unpriced
 }
 
@@ -59,6 +64,7 @@ LABOR_BASIS: dict[str | None, str | None] = {
     "Company standard": "firm_default",
     "Company crew rate": "firm_default",
     "Estimated basis": "class_average",
+    "Catalog estimate": "class_average",
     None: None,
 }
 

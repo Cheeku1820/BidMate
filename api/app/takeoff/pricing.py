@@ -23,11 +23,21 @@ STALE_PRICE_DAYS = 180
 # before it stands. (high - low) / median, strictly greater.
 WIDE_RANGE_RATIO = Decimal("0.5")
 
+# The basis note for the engine's own catalog figure -- the last tier
+# before nothing at all. `engine/catalog.py`'s own docstring is the
+# honest description and this says the same thing in the estimator's
+# words: a per-class figure, deliberately not a quote. It has no date
+# because the figures are hand-set in the file rather than fetched, and
+# a note that invented an "as of" would be claiming an age it does not
+# have. What stands in for the age is the claim itself -- nobody quoted
+# this -- which is the fact a reader needs.
+CATALOG_BASIS_NOTE = "Standard figure for this class of item. Not a quoted price."
+
 
 @dataclass
 class MaterialResolution:
     unit_price: Decimal | None
-    source_label: str | None  # "Project price" | "Allowance" | "Supplier quote" | "Company price" | "Market estimate" | "Regional baseline" | None
+    source_label: str | None  # "Project price" | "Allowance" | "Supplier quote" | "Company price" | "Market estimate" | "Regional baseline" | "Catalog estimate" | None
     status: str  # "ready" | "attention" | "missing" | "approved"
     basis_note: str = ""
     price_low: Decimal | None = None
@@ -112,11 +122,33 @@ def resolve_material_price(item, project, override, company_price, market=None) 
             price_low=low, price_high=high, market_outcome="priced"
         )
 
-    if project.pricing_source == "llm" and item.quantity and item.material_cost:
+    # The engine's own stored figure, on whichever path produced it.
+    #
+    # This used to be gated on `pricing_source == "llm"`, which made the
+    # documented deterministic fallback publish a $0 bid: the cost was
+    # sitting on the item and the resolver refused to read it, so
+    # `totals.resolved_lines` substituted zero and the ROM reported
+    # $0.00 over thirty-five counted lines without saying it was empty
+    # (docs/specs/accurate-bid-logic.md S1). An absent price and a free
+    # line are opposite claims and the gate collapsed them.
+    #
+    # Two labels rather than one, because they claim different things.
+    # "Regional baseline" asserts a region was priced, which only the
+    # classification call with a key can assert, and `pricing_note` is
+    # the sentence backing it. A catalog figure asserts only what
+    # `engine/catalog.py` is. Both map to `class_average` in
+    # `estimate/generate_cost.py`, so the budget range widens either way
+    # -- what changes is that the number exists to widen.
+    if item.quantity and item.material_cost:
         unit_price = item.material_cost / item.quantity
+        if project.pricing_source == "llm":
+            return MaterialResolution(
+                unit_price=unit_price, source_label="Regional baseline", status="ready",
+                basis_note=project.pricing_note, market_outcome=outcome,
+            )
         return MaterialResolution(
-            unit_price=unit_price, source_label="Regional baseline", status="ready",
-            basis_note=project.pricing_note, market_outcome=outcome,
+            unit_price=unit_price, source_label="Catalog estimate", status="ready",
+            basis_note=CATALOG_BASIS_NOTE, market_outcome=outcome,
         )
 
     return MaterialResolution(unit_price=None, source_label=None, status="missing", market_outcome=outcome)
@@ -138,8 +170,9 @@ def _resolve_hours(item, project, override, company_hours) -> tuple[Decimal | No
         return override.hours_override, "Estimator entered"
     if company_hours is not None:
         return company_hours.hours_per_unit, "Company standard"
-    if project.pricing_source == "llm" and item.quantity and item.labor_hours:
-        return item.labor_hours / item.quantity, "Estimated basis"
+    if item.quantity and item.labor_hours:
+        label = "Estimated basis" if project.pricing_source == "llm" else "Catalog estimate"
+        return item.labor_hours / item.quantity, label
     return None, None
 
 
@@ -163,10 +196,28 @@ def _resolve_rate(item, project, override, company_rates) -> tuple[Decimal | Non
     # otherwise crash, or worse, hand back $0/hr wearing an "Estimated
     # basis" tag, which is a confidently wrong number rather than an
     # honest absence of one.
-    if project.pricing_source == "llm" and item.labor_hours and item.labor_cost:
-        return item.labor_cost / item.labor_hours, "Estimated basis"
+    if item.labor_hours and item.labor_cost:
+        label = "Estimated basis" if project.pricing_source == "llm" else "Catalog estimate"
+        return item.labor_cost / item.labor_hours, label
 
     return None, None
+
+
+def _labor_basis_note(project, hours_label: str | None, rate_label: str | None) -> str:
+    """The note belongs to whichever engine tier actually resolved.
+
+    Checked in precedence order rather than by membership, because the
+    two tiers can disagree -- a company standard can supply the hours
+    while the engine's own figure supplies the rate -- and the note has
+    to describe the number that is there, not the first match in a list.
+    A firm or estimator tier carries no note; it names itself.
+    """
+    labels = (hours_label, rate_label)
+    if "Estimated basis" in labels:
+        return project.pricing_note or ""
+    if "Catalog estimate" in labels:
+        return CATALOG_BASIS_NOTE
+    return ""
 
 
 def resolve_labor(item, project, override, *, company_rates, company_hours) -> LaborResolution:
@@ -205,5 +256,5 @@ def resolve_labor(item, project, override, *, company_rates, company_hours) -> L
         hours_per_unit=hours_per_unit, hours_source_label=hours_label,
         rate=rate, rate_source_label=rate_label,
         adjusted_hours=adjusted_hours, labor_cost=labor_cost, status=status,
-        basis_note=project.pricing_note if (hours_label == "Estimated basis" or rate_label == "Estimated basis") else "",
+        basis_note=_labor_basis_note(project, hours_label, rate_label),
     )

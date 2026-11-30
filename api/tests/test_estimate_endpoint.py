@@ -330,6 +330,91 @@ def test_a_project_with_items_has_no_empty_reason(client, priced_project):
     assert client.get(url(priced_project)).json()["empty_reason"] is None
 
 
+def test_the_deterministic_path_prices_counted_work(client, db, org, signed_in_user):
+    """docs/specs/accurate-bid-logic.md S1 -- the severity-1 defect.
+
+    `pricing_source = "deterministic"` is the documented fallback when
+    `ANTHROPIC_API_KEY` is absent or a classification call fails. Three
+    resolvers gated the engine's own stored costs on the flag reading
+    "llm", so on that path every line resolved `missing`,
+    `resolved_lines` substituted zero, and the ROM published $0.00 over
+    counted work. A real project in a real database read that way: 35
+    counted items, $0.00 direct cost, `empty_reason` null.
+    """
+    from app.takeoff.models import Project
+
+    p = Project(org_id=org.id, name="No key available", revision_set_label="",
+                pricing_source="deterministic", pricing_note="")
+    db.add(p)
+    db.flush()
+    s = _sheet(p)
+    db.add(s)
+    db.flush()
+    db.add(_item(p, s))
+    db.add(_item(p, s, name="2x4 LED troffer", system="Lighting", material="250", labor="60"))
+    regenerate(db, p)
+    db.commit()
+
+    body = client.get(url(p)).json()
+    assert Decimal(body["direct_cost"]) == Decimal("450")   # 100 + 40 + 250 + 60
+    assert body["empty_reason"] is None
+    assert body["unpriced_count"] == 0
+
+    # The counted roll-up carries its dollars and does not warn that
+    # part of the cost is missing -- that sentence is what a reader got
+    # on this path before, on every system, over a zero.
+    lighting = find_line(body, "Lighting")
+    assert lighting["origin"] == "counted"
+    assert "missing part of" not in lighting["found"]
+
+    # And the price is disclosed as a class figure, not as a priced
+    # region: the deterministic path cannot claim a region, and
+    # `pricing_note` is empty here precisely because nothing set one.
+    disclosure = next(
+        l for s in body["sections"] for l in s["lines"]
+        if l["origin"] == "assumed" and "troffer" in l["title"].lower()
+    )
+    assert disclosure["basis"] == "class_average"
+
+    # And the looseness reaches the range rather than being lost: a
+    # catalog figure maps to `class_average`, whose spread is 0.20.
+    assert Decimal(body["range"]["high"]) > Decimal(body["direct_cost"])
+    assert Decimal(body["range"]["low"]) < Decimal(body["direct_cost"])
+
+
+def test_counted_work_nothing_can_price_says_so_instead_of_reporting_zero(
+    client, db, org, signed_in_user
+):
+    """The other half of S1: a total of zero and an absent total are
+    opposite claims, and the document has to be able to tell them apart.
+
+    Items with no stored cost and no price tier behind them resolve to
+    nothing. Previously that published $0.00 with `empty_reason` null,
+    which reads as a real number.
+    """
+    from app.takeoff.models import Project
+
+    p = Project(org_id=org.id, name="Unpriceable", revision_set_label="",
+                pricing_source="deterministic", pricing_note="")
+    db.add(p)
+    db.flush()
+    s = _sheet(p)
+    db.add(s)
+    db.flush()
+    # Real hours with no cost behind them: the rate resolves to nothing
+    # rather than to $0/hr, which is the guard `_resolve_rate` already
+    # documents. Material is zero, so no tier resolves either.
+    db.add(_item(p, s, material="0", labor="0"))
+    regenerate(db, p)
+    db.commit()
+
+    body = client.get(url(p)).json()
+    assert Decimal(body["direct_cost"]) == 0
+    assert body["counted_count"] == 1          # the work is there
+    assert body["empty_reason"] is not None    # and the document says it has no total
+    assert "no price could be resolved" in body["empty_reason"]
+
+
 # --- superseded --------------------------------------------------------
 
 

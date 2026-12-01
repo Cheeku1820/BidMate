@@ -1200,6 +1200,31 @@ button {
   background: var(--paper-0);
 }
 
+/* A heading inside the layers popover — the device systems sit under
+   their own one, so a system toggle never reads as a fifth layer. */
+.popover__head {
+  margin: 8px 0 2px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  border-top: 1px solid var(--line-1);
+  padding-top: 9px;
+}
+
+/* The system's fill hue, at the opacity the mark is drawn with, so the
+   swatch matches what is on the page. */
+.switch__swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+  opacity: 0.55;
+  margin-right: -2px;
+}
+
 .issuerow {
   display: flex;
   align-items: center;

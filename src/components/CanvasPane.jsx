@@ -1,6 +1,12 @@
 import { FileText, Hand, Ruler, ZoomOut, ZoomIn, Maximize2, Search, Layers } from "lucide-react";
 import BlueprintCanvas from "./BlueprintCanvas.jsx";
 import { displayStatus } from "./Pill.jsx";
+import { SYSTEMS, SYSTEM_HUE } from "../lib/vocabulary.js";
+
+/* One switch per device system, plus the bucket an unrecognised system
+   falls into. `Unknown` is last and reads as what it is rather than as
+   a seventh system. */
+const SYSTEM_TOGGLES = [...SYSTEMS.map((s) => [s, s]), ["Unknown", "Unclassified"]];
 
 const LAYER_LABELS = [
   ["detected", "Detected items"],
@@ -55,6 +61,27 @@ export default function CanvasPane({
                 <label className="switch" key={k}>
                   <input type="checkbox" checked={layers[k]} onChange={(e) => onLayersChange({ ...layers, [k]: e.target.checked })} />
                   {l}
+                </label>
+              ))}
+
+              {/* Switching a system off is how an estimator gets
+                  individual placements back on a dense sheet, because
+                  the detail tier counts marks in the viewport rather
+                  than reading the zoom. Filters what is drawn, never
+                  what is counted.
+                  docs/specs/detections-on-the-drawing.md §6.4.1. */}
+              <div className="popover__head">System</div>
+              {SYSTEM_TOGGLES.map(([key, label]) => (
+                <label className="switch" key={key}>
+                  <input
+                    type="checkbox"
+                    checked={layers.systems ? layers.systems[key] !== false : true}
+                    onChange={(e) =>
+                      onLayersChange({ ...layers, systems: { ...(layers.systems || {}), [key]: e.target.checked } })
+                    }
+                  />
+                  <span className="switch__swatch" style={{ background: SYSTEM_HUE[key] }} aria-hidden="true" />
+                  {label}
                 </label>
               ))}
             </div>

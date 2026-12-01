@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { SYSTEMS } from "../lib/vocabulary.js";
+import { SYSTEMS, SYSTEM_HUE } from "../lib/vocabulary.js";
 import { Link, useNavigate } from "react-router-dom";
 import { useWorkspaceContext } from "./project/useWorkspaceContext.js";
 import { useConversationView, useConversationScreenContext } from "./conversation/screenContext.jsx";
@@ -72,7 +72,14 @@ export default function Workspace() {
   const [tool, setTool] = useState("pan");
   const [canvasQuery, setCanvasQuery] = useState("");
   const [showFind, setShowFind] = useState(false);
-  const [layers, setLayers] = useState({ detected: true, approved: true, rejected: false, measurements: true, warnings: true, legend: true });
+  /* `systems` filters which device systems are drawn on the canvas —
+     every one on by default, and like the layers above it changes
+     nothing that is counted.
+     docs/specs/detections-on-the-drawing.md §6.4.1. */
+  const [layers, setLayers] = useState({
+    detected: true, approved: true, rejected: false, measurements: true, warnings: true, legend: true,
+    systems: Object.fromEntries(Object.keys(SYSTEM_HUE).map((k) => [k, true])),
+  });
   const [menu, setMenu] = useState(null);
   const [modal, setModal] = useState(null);
   const [edit, setEdit] = useState(null);

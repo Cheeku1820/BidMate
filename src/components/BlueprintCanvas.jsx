@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo, memo } from "react";
 import TileLayer from "./TileLayer.jsx";
 import { SymbolGlyph, markRadius } from "./Symbols.jsx";
 import { detailTier, itemMarks } from "./canvas/detailTier.js";
-import { STATUS, STATUS_RING, systemHue } from "../lib/vocabulary.js";
+import { STATUS, STATUS_RING, SYSTEM_HUE, systemHue } from "../lib/vocabulary.js";
 import { paperSize, toPaper, pointToPaper, paperDistanceToPoints } from "../lib/sheetGeometry.js";
 
 export { SHEET_W, SHEET_H } from "../lib/sheetGeometry.js";
@@ -379,6 +379,15 @@ export default function BlueprintCanvas({
     () =>
       items.filter((it) => {
         if (it.sheetId !== sheet.id) return false;
+        /* The system toggles filter what is DRAWN, never what is
+           counted -- same contract the status layers above keep. An
+           older caller passes no `systems` map at all, which means
+           everything is on rather than nothing is.
+           docs/specs/detections-on-the-drawing.md §6.4.1. */
+        if (layers.systems) {
+          const bucket = SYSTEM_HUE[it.system] ? it.system : "Unknown";
+          if (layers.systems[bucket] === false) return false;
+        }
         if (it.status === "approved") return layers.approved;
         if (it.status === "rejected") return layers.rejected;
         return layers.detected;

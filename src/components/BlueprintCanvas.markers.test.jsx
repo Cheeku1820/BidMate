@@ -13,9 +13,10 @@
    docs/specs/detections-on-the-drawing.md §6.3, §6.5. */
 
 import { describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BlueprintCanvas from "./BlueprintCanvas.jsx";
+import { MARK_BUDGET } from "./canvas/detailTier.js";
 import { STATUS, STATUS_RING, systemHue } from "../lib/vocabulary.js";
 
 class StubResizeObserver {
@@ -114,5 +115,54 @@ describe("every counted placement on the page", () => {
     const remote = [{ itemId: "i1", color: "#aa3377" }];
     const { container } = canvas(THREE_TWO, items, { remoteSelections: remote });
     expect(container.querySelectorAll('[stroke="#aa3377"]').length).toBe(2);
+  });
+});
+
+/* Above the budget the sheet would be a smear, so each item collapses
+   to one mark. The count inside it is what stops the collapsed tier
+   reintroducing the very problem this change exists to fix: a single
+   circle in the middle of the warehouse that says nothing about the
+   eighteen high bays it stands for.
+   docs/specs/detections-on-the-drawing.md §6.4. */
+
+describe("the clustered tier", () => {
+  const dense = (over = {}) =>
+    recept({ placements: Array.from({ length: MARK_BUDGET + 5 }, () => [500, 375]), ...over });
+
+  it("collapses to one mark per item carrying its count when the view is too dense", () => {
+    const { container } = canvas(THREE_TWO, [dense()]);
+    expect(container.querySelectorAll('[data-item-id="i1"]').length).toBe(1);
+    expect(container.querySelector('[data-item-id="i1"]').parentElement.textContent).toContain(String(MARK_BUDGET + 5));
+  });
+
+  it("keeps the system fill and the status ring when clustered", () => {
+    const { container } = canvas(THREE_TWO, [dense({ system: "Lighting", status: "missing" })]);
+    const m = container.querySelector('[data-item-id="i1"]');
+    expect(m.getAttribute("fill")).toBe(systemHue("Lighting"));
+    expect(m.getAttribute("stroke-dasharray")).toBe("5 3.5");
+  });
+
+  it("does not collapse the same sheet once a filter drops it below the budget", () => {
+    const { container } = canvas(THREE_TWO, [recept({ placements: Array.from({ length: 12 }, (_, i) => [40 + i * 70, 300]) })]);
+    expect(container.querySelectorAll('[data-item-id="i1"]').length).toBe(12);
+  });
+});
+
+/* Close in, the disc is wide enough to hold the drafting symbol, so
+   device type stops depending on colour at all. §6.4's third tier. */
+
+describe("the glyph tier", () => {
+  it("draws the drafting glyph inside the disc once the zoom is close enough", () => {
+    const items = [recept({ symbol: "panel", placements: [[500, 375]] })];
+    const { container } = canvas(THREE_TWO, items);
+    expect(container.querySelector(".marker__glyph")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent("canvas-cmd", { detail: { type: "in" } }));
+      window.dispatchEvent(new CustomEvent("canvas-cmd", { detail: { type: "in" } }));
+      window.dispatchEvent(new CustomEvent("canvas-cmd", { detail: { type: "in" } }));
+      window.dispatchEvent(new CustomEvent("canvas-cmd", { detail: { type: "in" } }));
+    });
+    expect(container.querySelector(".marker__glyph")).not.toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo, memo } from "react";
 import TileLayer from "./TileLayer.jsx";
-import { markRadius } from "./Symbols.jsx";
-import { itemMarks } from "./canvas/detailTier.js";
+import { SymbolGlyph, markRadius } from "./Symbols.jsx";
+import { detailTier, itemMarks } from "./canvas/detailTier.js";
 import { STATUS, STATUS_RING, systemHue } from "../lib/vocabulary.js";
 import { paperSize, toPaper, pointToPaper, paperDistanceToPoints } from "../lib/sheetGeometry.js";
 
@@ -57,6 +57,10 @@ export function unreadableSentence(reason) {
    single element. */
 const HIT_RADIUS = 10;
 
+/* How large a collapsed cluster's mark may grow. A 400-placement item
+   must stand out without swallowing the sheet. */
+const CLUSTER_MAX_R = 24;
+
 /** One item's marks: every placement it was counted at.
  *
  *  Three channels, kept separate (CLAUDE.md): the FILL is the device
@@ -75,16 +79,28 @@ const HIT_RADIUS = 10;
  *  nothing else on the sheet.
  *
  *  docs/specs/detections-on-the-drawing.md §6.5. */
-const ItemMarks = memo(function ItemMarks({ item, sheet, selected, remote, dim, showWarning, onSelect, onHover }) {
+const ItemMarks = memo(function ItemMarks({ item, sheet, tier, selected, remote, dim, showWarning, onSelect, onHover }) {
   const marks = itemMarks(item);
   if (!marks.length) return null;
 
   const meta = STATUS[item.status] || STATUS.ready;
   const ring = STATUS_RING[item.status] || STATUS_RING.ready;
   const fill = systemHue(item.system);
-  const r = markRadius(item.symbol);
+  const clustered = tier === "clustered";
+  const base = markRadius(item.symbol);
+
+  /* Collapsed, the mark stands for the whole cluster, so it grows with
+     the count -- capped, because a 400-placement item must not swallow
+     the sheet. */
+  const r = clustered ? Math.min(CLUSTER_MAX_R, base + 6 + Math.sqrt(marks.length)) : base;
   const width = selected ? ring.width + 1.4 : ring.width;
-  const [bx, by] = pointToPaper(marks[0], sheet);
+
+  /* Collapsed, there is one mark and it sits at the cluster's centre of
+     gravity. */
+  const drawn = clustered
+    ? [[marks.reduce((s, p) => s + p[0], 0) / marks.length, marks.reduce((s, p) => s + p[1], 0) / marks.length]]
+    : marks;
+  const [bx, by] = pointToPaper(drawn[0], sheet);
 
   return (
     <g
@@ -107,7 +123,7 @@ const ItemMarks = memo(function ItemMarks({ item, sheet, selected, remote, dim, 
         }
       }}
     >
-      {marks.map((p, i) => {
+      {drawn.map((p, i) => {
         const [cx, cy] = pointToPaper(p, sheet);
         return (
           <g key={i}>
@@ -140,6 +156,32 @@ const ItemMarks = memo(function ItemMarks({ item, sheet, selected, remote, dim, 
                 strokeWidth="1.1"
                 strokeOpacity="0.85"
               />
+            )}
+
+            {/* What the collapsed mark stands for. Without it this is
+                the single centroid marker the whole change exists to
+                replace. */}
+            {clustered && (
+              <text
+                x={cx}
+                y={cy}
+                fill={meta.color}
+                fontSize={Math.max(9, r * 0.9)}
+                fontWeight="700"
+                textAnchor="middle"
+                dominantBaseline="central"
+                pointerEvents="none"
+              >
+                {marks.length}
+              </text>
+            )}
+
+            {/* Close in, the disc is wide enough for the drafting
+                symbol, so device type stops depending on colour. */}
+            {tier === "glyph" && (
+              <g className="marker__glyph" transform={`translate(${cx} ${cy}) scale(${(r * 1.55) / 26})`} pointerEvents="none">
+                <SymbolGlyph kind={item.symbol} color={meta.color} />
+              </g>
             )}
           </g>
         );
@@ -344,6 +386,17 @@ export default function BlueprintCanvas({
     [items, sheet.id, layers]
   );
 
+  /* How much detail the marks carry, decided by how many of them land
+     in the viewport rather than by the zoom factor alone. That is what
+     makes the layer and system toggles load-bearing: switching a system
+     off drops below the budget and buys the detailed view at the same
+     zoom. docs/specs/detections-on-the-drawing.md §6.4. */
+  const pointItems = useMemo(() => visible.filter((it) => !it.path), [visible]);
+  const { tier } = useMemo(
+    () => detailTier({ items: pointItems, sheet, view, size }),
+    [pointItems, sheet, view, size]
+  );
+
   const dimmed = (it) =>
     searchTerm && !(it.name + " " + it.description + " " + it.system).toLowerCase().includes(searchTerm.toLowerCase());
 
@@ -412,13 +465,13 @@ export default function BlueprintCanvas({
                 estimator nothing about where the devices are -- the
                 centroid of a run that wraps a corridor sits in a room
                 with none of them in it. */}
-            {visible
-              .filter((it) => !it.path)
+            {pointItems
               .map((it) => (
                 <ItemMarks
                   key={it.id}
                   item={it}
                   sheet={sheet}
+                  tier={tier}
                   selected={it.id === selectedId}
                   remote={remoteSelections.find((r) => r.itemId === it.id)}
                   dim={dimmed(it)}

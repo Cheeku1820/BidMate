@@ -176,7 +176,15 @@ Uploaded files live in object storage (MinIO locally, S3 in deployment), under a
 
 Sheet space is a 1000 x 750 unit coordinate system. Item positions are in sheet units, so markers land on real plan geometry.
 
-Marker rendering keeps three channels independent: **glyph** = item type, **ring color** = review status, **badge** = warning present. Never collapse two of these into one.
+Marker rendering keeps four channels independent: **fill hue** = device system, **glyph** = item type, **ring** = review status, **badge** = warning present. Never collapse two of these into one. The canvas draws **one mark per counted placement**, not one per item — the coordinates were always in `Item.placements` and an item's centroid is frequently a spot with none of its devices on it ([`docs/specs/detections-on-the-drawing.md`](docs/specs/detections-on-the-drawing.md)).
+
+Three things about the fill channel, because it is the one that can quietly break the rest of this document:
+
+- **The device hue is not load-bearing.** It is a second carrier of something the glyph and the item panel already state, so grayscale and a colour-vision difference lose nothing required. That is the whole reason a status vocabulary which is never colour alone can tolerate a decorative palette beside it. `SYSTEM_HUE` in `lib/vocabulary.js` mirrors the `--sys-*` tokens in `styles.css`, and `systemColors.test.js` holds the mirror and the rule.
+- **No device hue may be — or sit near — a status hue.** Green on an unapproved device is the specific accident this prevents. `--slate` and `--plum` are spoken for too (note status, and the ROM's counted/assumed axis).
+- **Status gained a stroke treatment per label** — dashed for *Missing information*, a double ring for *Estimator approved*, a heavier stroke for *Needs attention* — because a thin ring beside a coloured fill is hue doing the work alone. This exists because of a deliberate trade: the estimator chose the treatment that colours the fill by device over the one that keeps status loudest, against the recommendation, knowing it makes status the quieter channel. Recorded here rather than lost, the way the confidence-meter amendment is.
+
+How much a mark shows is decided by **how many marks land in the viewport**, not by the zoom factor (`components/canvas/detailTier.js`). Above the budget each item collapses to one mark carrying its placement count; below it every placement draws; closer still the glyph appears inside the disc. Keying on density rather than zoom is what makes the system toggles load-bearing — switching a system off buys the detailed view at the same zoom — and the count inside a collapsed mark is what stops that tier reintroducing the centroid marker this design replaced.
 
 ## The engine is five agents
 

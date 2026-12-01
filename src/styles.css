@@ -39,6 +39,23 @@
   --red-tint: #fbe9e7;
   --red-line: #edbdb7;
 
+  /* device systems — the fill hue of a mark on the drawing. A SECOND
+     axis beside the four status roles above: the fill says what a
+     device is, the ring says where its review stands. Deliberately not
+     load-bearing — the glyph and the item panel carry device type too,
+     so grayscale and a colour-vision difference lose nothing required.
+     None of these may be, or sit near, a status role: green on an
+     unapproved device is the accident this separation prevents.
+     Mirrored by SYSTEM_HUE in lib/vocabulary.js, enforced by
+     systemColors.test.js. docs/specs/detections-on-the-drawing.md §6.1. */
+  --sys-lighting: #6b3fc4;
+  --sys-power: #0b7a6e;
+  --sys-lowvolt: #1593c7;
+  --sys-distribution: #b02a92;
+  --sys-firealarm: #c2407a;
+  --sys-lifesafety: #8a5324;
+  --sys-unknown: #85807a;
+
   /* note vocabulary — a note's own confirmed/open status, kept
      deliberately distinct from the four review-status hues above so it
      is never mistaken for one (CLAUDE.md: "never render a note's status

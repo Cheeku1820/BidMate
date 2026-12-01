@@ -1,7 +1,8 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo, memo } from "react";
 import TileLayer from "./TileLayer.jsx";
-import { SymbolGlyph } from "./Symbols.jsx";
-import { STATUS } from "../lib/vocabulary.js";
+import { markRadius } from "./Symbols.jsx";
+import { itemMarks } from "./canvas/detailTier.js";
+import { STATUS, STATUS_RING, systemHue } from "../lib/vocabulary.js";
 import { paperSize, toPaper, pointToPaper, paperDistanceToPoints } from "../lib/sheetGeometry.js";
 
 export { SHEET_W, SHEET_H } from "../lib/sheetGeometry.js";
@@ -48,6 +49,115 @@ export function unreadableSentence(reason) {
   const trimmed = String(reason || "").trim().replace(/[.\s]+$/, "");
   return trimmed ? trimmed + "." : "";
 }
+
+/* The smallest comfortable pointer target, in paper units. A device
+   mark is 6 units across and a 6-unit target is a miss waiting to
+   happen, so anything smaller than this gets one transparent circle
+   behind it. Medium and large marks are already big enough and stay a
+   single element. */
+const HIT_RADIUS = 10;
+
+/** One item's marks: every placement it was counted at.
+ *
+ *  Three channels, kept separate (CLAUDE.md): the FILL is the device
+ *  system, the RING is the review status, the BADGE is a warning. The
+ *  ring also carries a stroke treatment per status -- dashed for
+ *  missing, doubled for approved, heavier for attention -- because the
+ *  fill now has a hue of its own and status must survive a grayscale
+ *  print without depending on hue.
+ *
+ *  One focusable element per item, never one per placement: a sheet
+ *  with four hundred items must not become four thousand tab stops.
+ *  The group carries the handlers, so a click on any mark selects the
+ *  item it belongs to.
+ *
+ *  Memoised so approving one item re-renders that item's marks and
+ *  nothing else on the sheet.
+ *
+ *  docs/specs/detections-on-the-drawing.md §6.5. */
+const ItemMarks = memo(function ItemMarks({ item, sheet, selected, remote, dim, showWarning, onSelect, onHover }) {
+  const marks = itemMarks(item);
+  if (!marks.length) return null;
+
+  const meta = STATUS[item.status] || STATUS.ready;
+  const ring = STATUS_RING[item.status] || STATUS_RING.ready;
+  const fill = systemHue(item.system);
+  const r = markRadius(item.symbol);
+  const width = selected ? ring.width + 1.4 : ring.width;
+  const [bx, by] = pointToPaper(marks[0], sheet);
+
+  return (
+    <g
+      opacity={dim ? 0.18 : 1}
+      style={{ cursor: "pointer" }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(item.id);
+      }}
+      onMouseEnter={() => onHover(item.id)}
+      onMouseLeave={() => onHover(null)}
+      tabIndex={0}
+      role="button"
+      aria-label={`${item.name}, ${meta.label}, ${item.quantity} ${item.unit}`}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(item.id);
+        }
+      }}
+    >
+      {marks.map((p, i) => {
+        const [cx, cy] = pointToPaper(p, sheet);
+        return (
+          <g key={i}>
+            {r < HIT_RADIUS && <circle cx={cx} cy={cy} r={HIT_RADIUS} fill="transparent" />}
+            {selected && <circle cx={cx} cy={cy} r={r + 3.5} fill="none" stroke="#fff" strokeWidth="2.4" opacity="0.9" />}
+            {remote && !selected && (
+              <circle cx={cx} cy={cy} r={r + 3.5} fill="none" stroke={remote.color} strokeWidth="1.6" strokeDasharray="4 3" />
+            )}
+            <circle
+              className={"marker__mark" + (selected ? " marker--selected" : "")}
+              data-item-id={item.id}
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill={fill}
+              fillOpacity="0.3"
+              stroke={meta.color}
+              strokeWidth={String(width)}
+              {...(ring.dash ? { strokeDasharray: ring.dash } : {})}
+            />
+            {ring.double && (
+              <circle
+                className="marker__mark"
+                data-item-id={item.id}
+                cx={cx}
+                cy={cy}
+                r={Math.max(1.5, r - 3.2)}
+                fill="none"
+                stroke={meta.color}
+                strokeWidth="1.1"
+                strokeOpacity="0.85"
+              />
+            )}
+          </g>
+        );
+      })}
+
+      {/* Once per item. Forty-seven exclamation marks is noise, not a
+          warning. */}
+      {item.warnings?.length > 0 && showWarning && (
+        <g className="marker__badge" transform={`translate(${bx + r * 0.72} ${by - r * 0.72})`} aria-hidden="true">
+          <circle r="5" fill={meta.color} stroke="#fff" strokeWidth="1.5" />
+          <text y="0.4" fill="#fff" fontSize="7.5" fontWeight="700" textAnchor="middle" dominantBaseline="central">
+            !
+          </text>
+        </g>
+      )}
+    </g>
+  );
+});
 
 export default function BlueprintCanvas({
   sheet,
@@ -297,74 +407,26 @@ export default function BlueprintCanvas({
                   );
                 })}
 
-            {/* Where a counted cluster was actually found. One item can
-                stand for dozens of identical devices, and a single marker
-                for forty-seven of them tells the estimator nothing about
-                where they are. Drawn for the selected item only, so the
-                sheet stays readable. Never interactive: the marker is the
-                item, these are its evidence. */}
-            {(() => {
-              const selItem = visible.find((it) => it.id === selectedId && !it.path);
-              const spots = selItem?.placements;
-              if (!spots?.length || spots.length < 2) return null;
-              const meta = STATUS[selItem.status];
-              return (
-                <g pointerEvents="none" aria-hidden="true">
-                  {spots.map((p, i) => {
-                    const [cx, cy] = pointToPaper(p, sheet);
-                    return <circle key={i} cx={cx} cy={cy} r="5" fill="none" stroke={meta.color} strokeWidth="1.6" opacity="0.75" />;
-                  })}
-                </g>
-              );
-            })()}
-
-            {/* point markers */}
+            {/* Every counted placement, one mark each. An item stands for
+                a cluster, and a single marker at its centroid tells the
+                estimator nothing about where the devices are -- the
+                centroid of a run that wraps a corridor sits in a room
+                with none of them in it. */}
             {visible
-              .filter((it) => !it.path && located(it))
-              .map((it) => {
-                const meta = STATUS[it.status];
-                const sel = it.id === selectedId;
-                const remote = remoteSelections.find((r) => r.itemId === it.id);
-                const at = toPaper({ x: it.x, y: it.y }, sheet);
-                return (
-                  <g
-                    key={it.id}
-                    transform={`translate(${at.x} ${at.y})`}
-                    opacity={dimmed(it) ? 0.18 : 1}
-                    style={{ cursor: "pointer" }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelect(it.id);
-                    }}
-                    onMouseEnter={() => setHover(it.id)}
-                    onMouseLeave={() => setHover(null)}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${it.name}, ${meta.label}, ${it.quantity} ${it.unit}`}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onSelect(it.id);
-                      }
-                    }}
-                  >
-                    <circle r="19" fill={sel ? meta.color : "transparent"} opacity={sel ? 0.14 : 0} />
-                    {sel && <circle r="17" fill="none" stroke={meta.color} strokeWidth="2" />}
-                    {remote && !sel && <circle r="17" fill="none" stroke={remote.color} strokeWidth="2" strokeDasharray="4 3" />}
-                    <circle r="13" fill="#fff" opacity="0.85" />
-                    <SymbolGlyph kind={it.symbol} color={meta.color} />
-                    {it.warnings?.length > 0 && layers.warnings && (
-                      <g transform="translate(9 -9)">
-                        <circle r="6" fill={STATUS[it.status].color} stroke="#fff" strokeWidth="1.6" />
-                        <text y="0.5" fill="#fff" fontSize="9" fontWeight="700" textAnchor="middle" dominantBaseline="central">
-                          !
-                        </text>
-                      </g>
-                    )}
-                  </g>
-                );
-              })}
+              .filter((it) => !it.path)
+              .map((it) => (
+                <ItemMarks
+                  key={it.id}
+                  item={it}
+                  sheet={sheet}
+                  selected={it.id === selectedId}
+                  remote={remoteSelections.find((r) => r.itemId === it.id)}
+                  dim={dimmed(it)}
+                  showWarning={Boolean(layers.warnings)}
+                  onSelect={onSelect}
+                  onHover={setHover}
+                />
+              ))}
 
             {/* calibration in progress */}
             {calibPoints.length === 1 && (

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo, memo } from "react";
 import TileLayer from "./TileLayer.jsx";
 import { SymbolGlyph, markRadius } from "./Symbols.jsx";
 import { detailTier, itemMarks } from "./canvas/detailTier.js";
-import { STATUS, STATUS_RING, SYSTEM_HUE, systemHue } from "../lib/vocabulary.js";
+import { STATUS, STATUS_RING, SYSTEM_HUE, systemFillOpacity, systemHue } from "../lib/vocabulary.js";
 import { paperSize, toPaper, pointToPaper, paperDistanceToPoints } from "../lib/sheetGeometry.js";
 
 export { SHEET_W, SHEET_H } from "../lib/sheetGeometry.js";
@@ -96,6 +96,7 @@ const ItemMarks = memo(function ItemMarks({ item, sheet, tier, onScreen, selecte
   const meta = STATUS[item.status] || STATUS.ready;
   const ring = STATUS_RING[item.status] || STATUS_RING.ready;
   const fill = systemHue(item.system);
+  const fillOpacity = String(systemFillOpacity(item.system));
   /* An item standing for one placement has nothing to collapse: folding
      it would grow the mark and label it "1", which is louder than the
      thing it replaced rather than quieter. */
@@ -163,7 +164,7 @@ const ItemMarks = memo(function ItemMarks({ item, sheet, tier, onScreen, selecte
               cy={cy}
               r={r}
               fill={fill}
-              fillOpacity="0.3"
+              fillOpacity={fillOpacity}
               stroke={meta.color}
               strokeWidth={String(width)}
               {...(ring.dash ? { strokeDasharray: ring.dash } : {})}

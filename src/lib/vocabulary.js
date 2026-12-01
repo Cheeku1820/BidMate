@@ -55,6 +55,20 @@ export function systemHue(system) {
   return SYSTEM_HUE[system] || SYSTEM_HUE.Unknown;
 }
 
+/* A classified device is drawn at 0.30; one nobody could name is drawn
+   fainter. The grey is already the quietest hue in the palette, and a
+   mark that says nothing about what it is should not compete with the
+   plan geometry underneath it for attention it cannot repay.
+   docs/specs/detections-on-the-drawing.md §6.1. */
+const FILL_OPACITY = 0.3;
+const FILL_OPACITY_UNKNOWN = 0.22;
+
+/** The opacity a system's fill is drawn at. Takes the same free-text
+ *  value `systemHue` does, and buckets an unrecognised one the same way. */
+export function systemFillOpacity(system) {
+  return SYSTEM_HUE[system] && system !== "Unknown" ? FILL_OPACITY : FILL_OPACITY_UNKNOWN;
+}
+
 /* Status is drawn as the ring around a device mark. Because the fill now
    carries a hue of its own, the ring cannot be hue alone -- each status
    gets a stroke treatment that survives a grayscale print:

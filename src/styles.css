@@ -1230,18 +1230,18 @@ button {
    their own one, so a system toggle never reads as a fifth layer. */
 .popover__head {
   margin: 8px 0 2px;
-  padding: 0 7px;
+  padding: 9px 7px 0;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ink-3);
   border-top: 1px solid var(--line-1);
-  padding-top: 9px;
 }
 
-/* The system's fill hue, at the opacity the mark is drawn with, so the
-   swatch matches what is on the page. */
+/* The system's fill hue. Lifted well above the 0.3 a mark is drawn at:
+   an 11px disc at that opacity is invisible on a white popover, and the
+   swatch's job is to name the hue rather than to preview the mark. */
 .switch__swatch {
   width: 11px;
   height: 11px;

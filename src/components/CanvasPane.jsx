@@ -20,12 +20,13 @@ const LAYER_LABELS = [
 
 export const canvasCmd = (type) => window.dispatchEvent(new CustomEvent("canvas-cmd", { detail: { type } }));
 
-/** The toolbar plus BlueprintCanvas.jsx itself (unedited except line
- *  256's warning-badge check — see that file). BlueprintCanvas reads
- *  `item.status` directly for layer visibility and marker color and has
- *  no idea `rejected` is a separate boolean now, so this is the one
- *  place that adapts the item shape for it (task-16-brief.md, "If a
- *  prop shape no longer matches, adapt it in App.jsx"). */
+/** The toolbar, plus BlueprintCanvas.jsx underneath it.
+ *
+ *  BlueprintCanvas reads `item.status` directly for layer visibility and
+ *  for the mark's ring, and has no idea `rejected` is a separate boolean
+ *  now — so this is the one place that adapts the item shape for it.
+ *  `displayStatus` collapses the two back into the single value the
+ *  canvas expects; nothing downstream of here sees the boolean. */
 export default function CanvasPane({
   sheet, items, selId, onSelect, layers, onLayersChange, tool, onToolChange,
   canvasQuery, onCanvasQuery, showFind, onToggleFind, menu, onToggleMenu,

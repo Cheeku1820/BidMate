@@ -107,7 +107,8 @@ Hue is assigned **by `Item.system`, not by `Item.symbol`.** Two reasons:
   and so are their near neighbours. What is left — violets, magentas, teals, cyans,
   indigos, a warm brown — supports roughly six distinguishable fills at the 0.3-ish
   opacity these are drawn at. The symbol vocabulary has eleven values
-  (`Symbols.jsx:23–100`); the system vocabulary has six.
+  (`Symbols.jsx:23–100`); the system vocabulary has six, plus the bucket an
+  unrecognised value falls into.
 - `system` is what an estimator thinks in. Within a system, the glyph already
   separates a switch from a receptacle once you are zoomed in enough to care.
 

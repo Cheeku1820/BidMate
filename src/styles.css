@@ -1200,6 +1200,32 @@ button {
   background: var(--paper-0);
 }
 
+/* Which detail tier the canvas is drawing. Sits in the top-left of the
+   viewport, quiet — it answers "is that device hidden or folded into a
+   grouped mark", which is only asked when something is missing. */
+.tierbadge {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.tierbadge span {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.legend__note {
+  margin-top: 7px;
+  max-width: 190px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+
 /* A heading inside the layers popover — the device systems sit under
    their own one, so a system toggle never reads as a fifth layer. */
 .popover__head {

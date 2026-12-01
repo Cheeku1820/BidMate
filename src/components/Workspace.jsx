@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { SYSTEMS, SYSTEM_HUE } from "../lib/vocabulary.js";
 import { Link, useNavigate } from "react-router-dom";
 import { useWorkspaceContext } from "./project/useWorkspaceContext.js";
@@ -112,13 +112,24 @@ export default function Workspace() {
   }, [sheetId, selectedItemId, setPresenceTarget]);
 
   const others = snapshot?.presence ?? [];
-  const remoteSelections = others.filter((p) => p.sheetId === sheetId && p.itemId).map((p) => ({ itemId: p.itemId, color: p.color, name: p.name }));
+  /* Memoised, with `select` below, because the canvas now draws one
+     mark per placement and memoises each item's marks on its props. A
+     fresh array or function identity here re-renders every mark on the
+     sheet on every keystroke in find-on-sheet.
+     docs/specs/detections-on-the-drawing.md §6.6. */
+  const remoteSelections = useMemo(
+    () => others.filter((p) => p.sheetId === sheetId && p.itemId).map((p) => ({ itemId: p.itemId, color: p.color, name: p.name })),
+    [others, sheetId]
+  );
 
-  function select(id) {
-    selectItem(id);
-    setEdit(null);
-    clearItemError();
-  }
+  const select = useCallback(
+    (id) => {
+      selectItem(id);
+      setEdit(null);
+      clearItemError();
+    },
+    [selectItem, clearItemError]
+  );
 
   function step(dir) {
     const list = items.filter((i) => i.sheetId === sheetId);

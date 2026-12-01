@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { FileText, Hand, Ruler, ZoomOut, ZoomIn, Maximize2, Search, Layers } from "lucide-react";
 import BlueprintCanvas from "./BlueprintCanvas.jsx";
 import { displayStatus } from "./Pill.jsx";
@@ -30,7 +31,11 @@ export default function CanvasPane({
   canvasQuery, onCanvasQuery, showFind, onToggleFind, menu, onToggleMenu,
   remoteSelections, onCalibrate,
 }) {
-  const canvasItems = items.map((i) => ({ ...i, status: displayStatus(i) }));
+  /* Memoised: the canvas memoises each item's marks on the item's
+     identity, and rebuilding these objects on every render of this
+     component defeats that for every mark on the sheet.
+     docs/specs/detections-on-the-drawing.md §6.6. */
+  const canvasItems = useMemo(() => items.map((i) => ({ ...i, status: displayStatus(i) })), [items]);
 
   return (
     <main className="canvas">

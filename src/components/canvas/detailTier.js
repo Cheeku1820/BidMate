@@ -32,6 +32,12 @@ import { pointToPaper } from "../../lib/sheetGeometry.js";
    real bid set, and expected to move once one has been through it. */
 export const MARK_BUDGET = 240;
 
+/* Collapsing happens above the budget; expanding only once the count
+   has fallen well below it. Without the gap, panning along the edge of
+   a dense bay crosses one threshold repeatedly and the whole sheet
+   folds and unfolds several times in a single drag. */
+export const EXPAND_BUDGET = Math.round(MARK_BUDGET * 0.8);
+
 /* The zoom at which a medium mark (9 paper units) is wide enough on
    screen to hold a drafting glyph. Same provenance as MARK_BUDGET, and
    the same expectation that it moves. */
@@ -61,8 +67,10 @@ export function itemMarks(item) {
 /** Which detail tier the canvas should draw, and the count behind it.
  *
  *  `items` are the items already filtered to what is visible — the
- *  caller owns the layer and system rules, this owns density alone. */
-export function detailTier({ items, sheet, view, size }) {
+ *  caller owns the layer and system rules, this owns density alone.
+ *  `current` is the tier showing now, which gives the threshold its
+ *  hysteresis; omit it and the decision is a single clean cut. */
+export function detailTier({ items, sheet, view, size, current }) {
   const scale = Number(view?.scale) || 0;
   const tx = Number(view?.tx) || 0;
   const ty = Number(view?.ty) || 0;
@@ -81,7 +89,8 @@ export function detailTier({ items, sheet, view, size }) {
     }
   }
 
-  if (marksInView > MARK_BUDGET) return { tier: "clustered", marksInView };
+  const ceiling = current === "clustered" ? EXPAND_BUDGET : MARK_BUDGET;
+  if (marksInView > ceiling) return { tier: "clustered", marksInView };
   if (scale >= GLYPH_ZOOM) return { tier: "glyph", marksInView };
   return { tier: "individual", marksInView };
 }

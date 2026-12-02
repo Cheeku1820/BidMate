@@ -1,6 +1,13 @@
+import { useMemo } from "react";
 import { FileText, Hand, Ruler, ZoomOut, ZoomIn, Maximize2, Search, Layers } from "lucide-react";
 import BlueprintCanvas from "./BlueprintCanvas.jsx";
 import { displayStatus } from "./Pill.jsx";
+import { SYSTEMS, SYSTEM_HUE } from "../lib/vocabulary.js";
+
+/* One switch per device system, plus the bucket an unrecognised system
+   falls into. `Unknown` is last and reads as what it is rather than as
+   a seventh system. */
+const SYSTEM_TOGGLES = [...SYSTEMS.map((s) => [s, s]), ["Unknown", "Unclassified"]];
 
 const LAYER_LABELS = [
   ["detected", "Detected items"],
@@ -13,18 +20,23 @@ const LAYER_LABELS = [
 
 export const canvasCmd = (type) => window.dispatchEvent(new CustomEvent("canvas-cmd", { detail: { type } }));
 
-/** The toolbar plus BlueprintCanvas.jsx itself (unedited except line
- *  256's warning-badge check — see that file). BlueprintCanvas reads
- *  `item.status` directly for layer visibility and marker color and has
- *  no idea `rejected` is a separate boolean now, so this is the one
- *  place that adapts the item shape for it (task-16-brief.md, "If a
- *  prop shape no longer matches, adapt it in App.jsx"). */
+/** The toolbar, plus BlueprintCanvas.jsx underneath it.
+ *
+ *  BlueprintCanvas reads `item.status` directly for layer visibility and
+ *  for the mark's ring, and has no idea `rejected` is a separate boolean
+ *  now — so this is the one place that adapts the item shape for it.
+ *  `displayStatus` collapses the two back into the single value the
+ *  canvas expects; nothing downstream of here sees the boolean. */
 export default function CanvasPane({
   sheet, items, selId, onSelect, layers, onLayersChange, tool, onToolChange,
   canvasQuery, onCanvasQuery, showFind, onToggleFind, menu, onToggleMenu,
   remoteSelections, onCalibrate,
 }) {
-  const canvasItems = items.map((i) => ({ ...i, status: displayStatus(i) }));
+  /* Memoised: the canvas memoises each item's marks on the item's
+     identity, and rebuilding these objects on every render of this
+     component defeats that for every mark on the sheet.
+     docs/specs/detections-on-the-drawing.md §6.6. */
+  const canvasItems = useMemo(() => items.map((i) => ({ ...i, status: displayStatus(i) })), [items]);
 
   return (
     <main className="canvas">
@@ -55,6 +67,27 @@ export default function CanvasPane({
                 <label className="switch" key={k}>
                   <input type="checkbox" checked={layers[k]} onChange={(e) => onLayersChange({ ...layers, [k]: e.target.checked })} />
                   {l}
+                </label>
+              ))}
+
+              {/* Switching a system off is how an estimator gets
+                  individual placements back on a dense sheet, because
+                  the detail tier counts marks in the viewport rather
+                  than reading the zoom. Filters what is drawn, never
+                  what is counted.
+                  docs/specs/detections-on-the-drawing.md §6.4.1. */}
+              <div className="popover__head">System</div>
+              {SYSTEM_TOGGLES.map(([key, label]) => (
+                <label className="switch" key={key}>
+                  <input
+                    type="checkbox"
+                    checked={layers.systems ? layers.systems[key] !== false : true}
+                    onChange={(e) =>
+                      onLayersChange({ ...layers, systems: { ...(layers.systems || {}), [key]: e.target.checked } })
+                    }
+                  />
+                  <span className="switch__swatch" style={{ background: SYSTEM_HUE[key] }} aria-hidden="true" />
+                  {label}
                 </label>
               ))}
             </div>

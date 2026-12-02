@@ -39,6 +39,23 @@
   --red-tint: #fbe9e7;
   --red-line: #edbdb7;
 
+  /* device systems — the fill hue of a mark on the drawing. A SECOND
+     axis beside the four status roles above: the fill says what a
+     device is, the ring says where its review stands. Deliberately not
+     load-bearing — the glyph and the item panel carry device type too,
+     so grayscale and a colour-vision difference lose nothing required.
+     None of these may be, or sit near, a status role: green on an
+     unapproved device is the accident this separation prevents.
+     Mirrored by SYSTEM_HUE in lib/vocabulary.js, enforced by
+     systemColors.test.js. docs/specs/detections-on-the-drawing.md §6.1. */
+  --sys-lighting: #6b3fc4;
+  --sys-power: #0b7a6e;
+  --sys-lowvolt: #1593c7;
+  --sys-distribution: #b02a92;
+  --sys-firealarm: #c2407a;
+  --sys-lifesafety: #8a5324;
+  --sys-unknown: #85807a;
+
   /* note vocabulary — a note's own confirmed/open status, kept
      deliberately distinct from the four review-status hues above so it
      is never mistaken for one (CLAUDE.md: "never render a note's status
@@ -1181,6 +1198,57 @@ button {
 
 .switch:hover {
   background: var(--paper-0);
+}
+
+/* Which detail tier the canvas is drawing. Sits in the top-left of the
+   viewport, quiet — it answers "is that device hidden or folded into a
+   grouped mark", which is only asked when something is missing. */
+.tierbadge {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.tierbadge span {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.legend__note {
+  margin-top: 7px;
+  max-width: 190px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+
+/* A heading inside the layers popover — the device systems sit under
+   their own one, so a system toggle never reads as a fifth layer. */
+.popover__head {
+  margin: 8px 0 2px;
+  padding: 9px 7px 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  border-top: 1px solid var(--line-1);
+}
+
+/* The system's fill hue. Lifted well above the 0.3 a mark is drawn at:
+   an 11px disc at that opacity is invisible on a white popover, and the
+   swatch's job is to name the hue rather than to preview the mark. */
+.switch__swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+  opacity: 0.55;
+  margin-right: -2px;
 }
 
 .issuerow {
@@ -3479,6 +3547,10 @@ button {
 }
 .est-ptitle { font-size: 21px; font-weight: 650; margin: 6px 0 2px; }
 .est-psub { font-size: 13px; color: var(--ink-2); margin: 0; }
+/* The pricing basis. Plain ink, no status hue: what priced the job is
+   neither a review label nor an origin, and a tinted panel here would
+   read as one of the two vocabularies that already own colour. */
+.est-basis { font-size: 12.5px; color: var(--ink-2); margin: 10px 0 0; line-height: 1.45; }
 .est-headrow {
   display: flex;
   justify-content: space-between;
@@ -3640,3 +3712,42 @@ button {
 
 .est-headtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .est-download { font-size: 12.5px; padding: 5px 10px; white-space: nowrap; }
+
+/* --- The confidence meter (estimate-without-asking.md) -----------------
+   Ten steps, filled to the score. The one place a confidence figure
+   renders, and it renders as shape plus an accessible label carrying
+   the number and its named reasons -- never a percentage, and never
+   shape alone (CLAUDE.md requires a text alternative for every status
+   channel).
+
+   Painted in `--slate`, the token pair already reserved for a second
+   vocabulary alongside `--plum`. Deliberately NOT a review-status hue:
+   `--amber` belongs to *Needs attention*, and a meter that turned amber
+   at 4 would read as a fifth label. Deliberately not a red-to-green
+   ramp either -- green is reserved for estimator-approved content and
+   nothing else, so a "good" score must not be green. */
+.conf-bar {
+  display: inline-flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 14px;
+  vertical-align: middle;
+}
+.conf-step {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--slate-line);
+  opacity: 0.45;
+}
+.conf-step--on {
+  background: var(--slate);
+  opacity: 1;
+}
+/* An unscored line reads as absent rather than as a low score: the
+   steps thin out instead of filling from the left. "Nobody has scored
+   this" and "this is a 1" are different claims. */
+.conf-bar--unscored .conf-step {
+  height: 4px;
+  opacity: 0.3;
+}

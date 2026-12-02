@@ -1,13 +1,29 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo, memo } from "react";
 import TileLayer from "./TileLayer.jsx";
-import { SymbolGlyph } from "./Symbols.jsx";
-import { STATUS } from "../lib/vocabulary.js";
+import { SymbolGlyph, markRadius } from "./Symbols.jsx";
+import { detailTier, itemMarks } from "./canvas/detailTier.js";
+import { STATUS, STATUS_RING, SYSTEM_HUE, systemFillOpacity, systemHue } from "../lib/vocabulary.js";
 import { paperSize, toPaper, pointToPaper, paperDistanceToPoints } from "../lib/sheetGeometry.js";
 
 export { SHEET_W, SHEET_H } from "../lib/sheetGeometry.js";
 
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 6;
+
+/* Whether this item has a place on the page at all.
+   docs/specs/estimate-without-asking.md: a companion allowance has no
+   position — nothing was read, so there is no coordinate and no
+   evidence crop, and `x`/`y`/`path` are all null. The row says why the
+   work is believed to be there instead.
+
+   Without this guard such a line draws at an undefined position, which
+   lands at the sheet's top-left corner. One visibly wrong marker costs
+   the estimator's trust in every other marker on the page — the same
+   argument ROADMAP 2.1 makes for extracting placements rather than
+   estimating them. */
+function located(item) {
+  return Boolean(item.path?.length) || (Number.isFinite(item.x) && Number.isFinite(item.y));
+}
 
 function clamp(v, lo, hi) {
   return Math.min(hi, Math.max(lo, v));
@@ -34,6 +50,182 @@ export function unreadableSentence(reason) {
   return trimmed ? trimmed + "." : "";
 }
 
+/* The smallest comfortable pointer target, in paper units. A device
+   mark is 6 units across and a 6-unit target is a miss waiting to
+   happen, so anything smaller than this gets one transparent circle
+   behind it. Medium and large marks are already big enough and stay a
+   single element. */
+const HIT_RADIUS = 10;
+
+/* How large a collapsed cluster's mark may grow. A 400-placement item
+   must stand out without swallowing the sheet. */
+const CLUSTER_MAX_R = 24;
+
+/* How far a pointer may travel between press and release and still
+   count as a click rather than a pan. */
+const DRAG_SLOP = 4;
+
+/* How far outside the viewport a mark is still drawn. Generous, so a
+   pan reveals marks that are already there rather than popping them
+   in, but bounded -- a zoomed-in view must not render the thousands of
+   placements that are nowhere near the screen. */
+const CULL_MARGIN = 160;
+
+/** One item's marks: every placement it was counted at.
+ *
+ *  Three channels, kept separate (CLAUDE.md): the FILL is the device
+ *  system, the RING is the review status, the BADGE is a warning. The
+ *  ring also carries a stroke treatment per status -- dashed for
+ *  missing, doubled for approved, heavier for attention -- because the
+ *  fill now has a hue of its own and status must survive a grayscale
+ *  print without depending on hue.
+ *
+ *  One focusable element per item, never one per placement: a sheet
+ *  with four hundred items must not become four thousand tab stops.
+ *  The group carries the handlers, so a click on any mark selects the
+ *  item it belongs to.
+ *
+ *  Memoised so approving one item re-renders that item's marks and
+ *  nothing else on the sheet.
+ *
+ *  docs/specs/detections-on-the-drawing.md §6.5. */
+const ItemMarks = memo(function ItemMarks({ item, sheet, tier, onScreen, selected, remote, dim, showWarning, onSelect, onHover }) {
+  const marks = itemMarks(item);
+  if (!marks.length) return null;
+
+  const meta = STATUS[item.status] || STATUS.ready;
+  const ring = STATUS_RING[item.status] || STATUS_RING.ready;
+  const fill = systemHue(item.system);
+  const fillOpacity = String(systemFillOpacity(item.system));
+  /* An item standing for one placement has nothing to collapse: folding
+     it would grow the mark and label it "1", which is louder than the
+     thing it replaced rather than quieter. */
+  const clustered = tier === "clustered" && marks.length > 1;
+  const base = markRadius(item.symbol);
+
+  /* Collapsed, the mark stands for the whole cluster, so it grows with
+     the count -- capped, because a 400-placement item must not swallow
+     the sheet. */
+  const r = clustered ? Math.min(CLUSTER_MAX_R, base + 6 + Math.sqrt(marks.length)) : base;
+  const width = selected ? ring.width + 1.4 : ring.width;
+
+  /* Collapsed, there is one mark and it sits at the cluster's centre of
+     gravity. Otherwise every placement draws -- less the ones nowhere
+     near the screen, because the tier is chosen from what is in the
+     viewport and a zoomed-in view would otherwise still render the
+     thousands that are not. */
+  const all = clustered
+    ? [[marks.reduce((s, p) => s + p[0], 0) / marks.length, marks.reduce((s, p) => s + p[1], 0) / marks.length]]
+    : marks;
+  const drawn = clustered ? all : all.filter((p) => onScreen(pointToPaper(p, sheet)));
+  if (!drawn.length) return null;
+  const [bx, by] = pointToPaper(drawn[0], sheet);
+
+  return (
+    <g
+      opacity={dim ? 0.18 : 1}
+      style={{ cursor: "pointer" }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(item.id);
+      }}
+      onMouseLeave={() => onHover(null)}
+      tabIndex={0}
+      role="button"
+      aria-label={`${item.name}, ${meta.label}, ${item.quantity} ${item.unit}`}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(item.id);
+        }
+      }}
+    >
+      {drawn.map((p, i) => {
+        const [cx, cy] = pointToPaper(p, sheet);
+        return (
+          <g key={i} onMouseEnter={() => onHover({ id: item.id, at: [cx, cy] })}>
+            {r < HIT_RADIUS && <circle cx={cx} cy={cy} r={HIT_RADIUS} fill="transparent" />}
+            {/* Two tones, because the sheet is near-white and so is most
+                of a rendered tile -- a white-only halo is invisible on
+                exactly the page it has to read against. */}
+            {selected && (
+              <>
+                <circle className="marker__halo" cx={cx} cy={cy} r={r + 4.6} fill="none" stroke={meta.color} strokeWidth="3.4" opacity="0.5" />
+                <circle className="marker__halo" cx={cx} cy={cy} r={r + 3.2} fill="none" stroke="#fff" strokeWidth="1.8" opacity="0.95" />
+              </>
+            )}
+            {remote && !selected && (
+              <circle cx={cx} cy={cy} r={r + 3.5} fill="none" stroke={remote.color} strokeWidth="1.6" strokeDasharray="4 3" />
+            )}
+            <circle
+              className={"marker__mark" + (selected ? " marker--selected" : "")}
+              data-item-id={item.id}
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill={fill}
+              fillOpacity={fillOpacity}
+              stroke={meta.color}
+              strokeWidth={String(width)}
+              {...(ring.dash ? { strokeDasharray: ring.dash } : {})}
+            />
+            {ring.double && (
+              <circle
+                className="marker__mark"
+                data-item-id={item.id}
+                cx={cx}
+                cy={cy}
+                r={Math.max(1.5, r - 3.2)}
+                fill="none"
+                stroke={meta.color}
+                strokeWidth="1.1"
+                strokeOpacity="0.85"
+              />
+            )}
+
+            {/* What the collapsed mark stands for. Without it this is
+                the single centroid marker the whole change exists to
+                replace. */}
+            {clustered && (
+              <text
+                x={cx}
+                y={cy}
+                fill={meta.color}
+                fontSize={Math.max(9, r * 0.9)}
+                fontWeight="700"
+                textAnchor="middle"
+                dominantBaseline="central"
+                pointerEvents="none"
+              >
+                {marks.length}
+              </text>
+            )}
+
+            {/* Close in, the disc is wide enough for the drafting
+                symbol, so device type stops depending on colour. */}
+            {tier === "glyph" && (
+              <g className="marker__glyph" transform={`translate(${cx} ${cy}) scale(${(r * 1.55) / 26})`} pointerEvents="none">
+                <SymbolGlyph kind={item.symbol} color={meta.color} />
+              </g>
+            )}
+          </g>
+        );
+      })}
+
+      {/* Once per item. Forty-seven exclamation marks is noise, not a
+          warning. */}
+      {item.warnings?.length > 0 && showWarning && (
+        <g className="marker__badge" transform={`translate(${bx + r * 0.72} ${by - r * 0.72})`} aria-hidden="true">
+          <circle r="5" fill={meta.color} stroke="#fff" strokeWidth="1.5" />
+          <text y="0.4" fill="#fff" fontSize="7.5" fontWeight="700" textAnchor="middle" dominantBaseline="central">
+            !
+          </text>
+        </g>
+      )}
+    </g>
+  );
+});
+
 export default function BlueprintCanvas({
   sheet,
   items,
@@ -52,6 +244,7 @@ export default function BlueprintCanvas({
   const [hover, setHover] = useState(null);
   const [calibPoints, setCalibPoints] = useState([]);
   const dragRef = useRef(null);
+  const draggedRef = useRef(false);
 
   /* --- fit ------------------------------------------------------ */
 
@@ -173,22 +366,40 @@ export default function BlueprintCanvas({
 
   function onPointerDown(e) {
     if (tool === "calibrate") return;
-    dragRef.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
+    dragRef.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: 0 };
     setPanning(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
   }
 
   function onPointerMove(e) {
     if (!dragRef.current) return;
     const d = dragRef.current;
+    d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y));
     setView((v) => ({ ...v, tx: d.tx + (e.clientX - d.x), ty: d.ty + (e.clientY - d.y) }));
   }
 
   function onPointerUp(e) {
+    /* Remembered for the click that follows: a drag that began on a
+       mark must pan the sheet, not select the device it started on.
+       Marks now cover most of a populated bay, so without this a pan
+       is impossible there and every attempt swaps the item panel. */
+    draggedRef.current = (dragRef.current?.moved || 0) > DRAG_SLOP;
     dragRef.current = null;
     setPanning(false);
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   }
+
+  /** A mark's click, filtered: a press that travelled was a pan. */
+  const selectFromMark = useCallback(
+    (id) => {
+      if (draggedRef.current) {
+        draggedRef.current = false;
+        return;
+      }
+      onSelect(id);
+    },
+    [onSelect]
+  );
 
   function onClick(e) {
     if (tool !== "calibrate") return;
@@ -212,11 +423,48 @@ export default function BlueprintCanvas({
     () =>
       items.filter((it) => {
         if (it.sheetId !== sheet.id) return false;
+        /* The system toggles filter what is DRAWN, never what is
+           counted -- same contract the status layers above keep. An
+           older caller passes no `systems` map at all, which means
+           everything is on rather than nothing is.
+           docs/specs/detections-on-the-drawing.md §6.4.1. */
+        if (layers.systems) {
+          const bucket = SYSTEM_HUE[it.system] ? it.system : "Unknown";
+          if (layers.systems[bucket] === false) return false;
+        }
         if (it.status === "approved") return layers.approved;
         if (it.status === "rejected") return layers.rejected;
         return layers.detected;
       }),
     [items, sheet.id, layers]
+  );
+
+  /* How much detail the marks carry, decided by how many of them land
+     in the viewport rather than by the zoom factor alone. That is what
+     makes the layer and system toggles load-bearing: switching a system
+     off drops below the budget and buys the detailed view at the same
+     zoom. docs/specs/detections-on-the-drawing.md §6.4. */
+  const pointItems = useMemo(() => visible.filter((it) => !it.path), [visible]);
+  const tierRef = useRef("individual");
+  const { tier, marksInView } = useMemo(() => {
+    /* Carrying the current tier in gives the threshold hysteresis:
+       without it, panning along the edge of a dense bay crosses the
+       budget repeatedly and the whole sheet collapses and expands
+       several times in one drag. */
+    const next = detailTier({ items: pointItems, sheet, view, size, current: tierRef.current });
+    tierRef.current = next.tier;
+    return next;
+  }, [pointItems, sheet, view, size]);
+
+  /** Whether a paper point is near enough the viewport to be worth
+   *  drawing. Shared with every mark so the arithmetic happens once. */
+  const onScreen = useCallback(
+    ([px, py]) => {
+      const x = px * view.scale + view.tx;
+      const y = py * view.scale + view.ty;
+      return x > -CULL_MARGIN && x < size.w + CULL_MARGIN && y > -CULL_MARGIN && y < size.h + CULL_MARGIN;
+    },
+    [view.scale, view.tx, view.ty, size.w, size.h]
   );
 
   const dimmed = (it) =>
@@ -251,7 +499,7 @@ export default function BlueprintCanvas({
             {/* measured runs */}
             {layers.measurements &&
               visible
-                .filter((it) => it.path)
+                .filter((it) => it.path?.length)
                 .map((it) => {
                   const meta = STATUS[it.status];
                   const sel = it.id === selectedId;
@@ -282,74 +530,27 @@ export default function BlueprintCanvas({
                   );
                 })}
 
-            {/* Where a counted cluster was actually found. One item can
-                stand for dozens of identical devices, and a single marker
-                for forty-seven of them tells the estimator nothing about
-                where they are. Drawn for the selected item only, so the
-                sheet stays readable. Never interactive: the marker is the
-                item, these are its evidence. */}
-            {(() => {
-              const selItem = visible.find((it) => it.id === selectedId && !it.path);
-              const spots = selItem?.placements;
-              if (!spots?.length || spots.length < 2) return null;
-              const meta = STATUS[selItem.status];
-              return (
-                <g pointerEvents="none" aria-hidden="true">
-                  {spots.map((p, i) => {
-                    const [cx, cy] = pointToPaper(p, sheet);
-                    return <circle key={i} cx={cx} cy={cy} r="5" fill="none" stroke={meta.color} strokeWidth="1.6" opacity="0.75" />;
-                  })}
-                </g>
-              );
-            })()}
-
-            {/* point markers */}
-            {visible
-              .filter((it) => !it.path)
-              .map((it) => {
-                const meta = STATUS[it.status];
-                const sel = it.id === selectedId;
-                const remote = remoteSelections.find((r) => r.itemId === it.id);
-                const at = toPaper({ x: it.x, y: it.y }, sheet);
-                return (
-                  <g
-                    key={it.id}
-                    transform={`translate(${at.x} ${at.y})`}
-                    opacity={dimmed(it) ? 0.18 : 1}
-                    style={{ cursor: "pointer" }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelect(it.id);
-                    }}
-                    onMouseEnter={() => setHover(it.id)}
-                    onMouseLeave={() => setHover(null)}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${it.name}, ${meta.label}, ${it.quantity} ${it.unit}`}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onSelect(it.id);
-                      }
-                    }}
-                  >
-                    <circle r="19" fill={sel ? meta.color : "transparent"} opacity={sel ? 0.14 : 0} />
-                    {sel && <circle r="17" fill="none" stroke={meta.color} strokeWidth="2" />}
-                    {remote && !sel && <circle r="17" fill="none" stroke={remote.color} strokeWidth="2" strokeDasharray="4 3" />}
-                    <circle r="13" fill="#fff" opacity="0.85" />
-                    <SymbolGlyph kind={it.symbol} color={meta.color} />
-                    {it.warnings?.length > 0 && layers.warnings && (
-                      <g transform="translate(9 -9)">
-                        <circle r="6" fill={STATUS[it.status].color} stroke="#fff" strokeWidth="1.6" />
-                        <text y="0.5" fill="#fff" fontSize="9" fontWeight="700" textAnchor="middle" dominantBaseline="central">
-                          !
-                        </text>
-                      </g>
-                    )}
-                  </g>
-                );
-              })}
+            {/* Every counted placement, one mark each. An item stands for
+                a cluster, and a single marker at its centroid tells the
+                estimator nothing about where the devices are -- the
+                centroid of a run that wraps a corridor sits in a room
+                with none of them in it. */}
+            {pointItems
+              .map((it) => (
+                <ItemMarks
+                  key={it.id}
+                  item={it}
+                  sheet={sheet}
+                  tier={tier}
+                  onScreen={onScreen}
+                  selected={it.id === selectedId}
+                  remote={remoteSelections.find((r) => r.itemId === it.id)}
+                  dim={dimmed(it)}
+                  showWarning={Boolean(layers.warnings)}
+                  onSelect={selectFromMark}
+                  onHover={setHover}
+                />
+              ))}
 
             {/* calibration in progress */}
             {calibPoints.length === 1 && (
@@ -362,12 +563,15 @@ export default function BlueprintCanvas({
       {/* hover tooltip */}
       {hover &&
         (() => {
-          const it = items.find((i) => i.id === hover);
+          const it = items.find((i) => i.id === hover.id);
           if (!it || it.path) return null;
           const meta = STATUS[it.status];
-          const at = toPaper({ x: it.x, y: it.y }, sheet);
+          /* The placement under the cursor, not the item's first one --
+             on a corridor run those can be most of a sheet apart, and a
+             label floating over a different device is worse than none. */
+          const [ax, ay] = hover.at;
           return (
-            <div className="tooltip" style={{ left: view.tx + at.x * view.scale, top: view.ty + at.y * view.scale - 22 }}>
+            <div className="tooltip" style={{ left: view.tx + ax * view.scale, top: view.ty + ay * view.scale - 22 }}>
               {it.name}
               <span>
                 {it.quantity} {it.unit} · {meta.label}
@@ -432,16 +636,45 @@ export default function BlueprintCanvas({
         </div>
       )}
 
+      {/* Which detail tier is showing. Without it an estimator cannot
+          tell a device filtered away from one folded inside a grouped
+          mark. docs/specs/detections-on-the-drawing.md §6.4.1. */}
+      <div className="overlay tierbadge" style={{ left: 14, top: 14 }}>
+        {tier === "clustered" ? "Grouped by item" : "Every placement"}
+        <span className="tabular"> · {marksInView} on screen</span>
+      </div>
+
       {/* legend */}
       {layers.legend && (
         <div className="overlay legend" style={{ left: 14, bottom: 14 }}>
           <h4>Review status</h4>
+          {/* Drawn as the ring an estimator actually sees. Status is no
+              longer a block of colour: beside a coloured fill it is the
+              stroke treatment that carries the label in grayscale, and
+              a legend showing solid swatches would describe a rendering
+              that no longer exists. */}
           {["missing", "attention", "ready", "approved"].map((k) => (
             <div className="legend__row" key={k}>
-              <span className="swatch" style={{ background: STATUS[k].color, color: STATUS[k].color }} />
+              <svg width="16" height="16" aria-hidden="true">
+                <circle
+                  data-status={k}
+                  cx="8"
+                  cy="8"
+                  r="5.6"
+                  fill={SYSTEM_HUE.Unknown}
+                  fillOpacity="0.3"
+                  stroke={STATUS[k].color}
+                  strokeWidth={STATUS_RING[k].width}
+                  {...(STATUS_RING[k].dash ? { strokeDasharray: STATUS_RING[k].dash } : {})}
+                />
+                {STATUS_RING[k].double && (
+                  <circle cx="8" cy="8" r="2.6" fill="none" stroke={STATUS[k].color} strokeWidth="1.1" />
+                )}
+              </svg>
               {STATUS[k].label}
             </div>
           ))}
+          <div className="legend__note">The disc's fill is the device system; switch one off under Layers.</div>
           <h4 style={{ marginTop: 9 }}>Overlay</h4>
           <div className="legend__row">
             <svg width="16" height="10">
@@ -464,8 +697,11 @@ export default function BlueprintCanvas({
       {/* minimap */}
       <div className="overlay minimap" style={{ right: 14, bottom: 14 }}>
         <div className="minimap__frame" style={{ width: 136, height: 136 * (paper.h / paper.w) }}>
-          {visible.map((it) => {
-            const [px, py] = it.path ? pointToPaper(it.path[0], sheet) : pointToPaper([it.x, it.y], sheet);
+          {/* Same coordinate guard the markers use. A dot at 0,0 would
+              be a claim that something sits in the sheet's top-left
+              corner. */}
+          {visible.filter(located).map((it) => {
+            const [px, py] = it.path?.length ? pointToPaper(it.path[0], sheet) : pointToPaper([it.x, it.y], sheet);
             return (
               <span
                 key={it.id}

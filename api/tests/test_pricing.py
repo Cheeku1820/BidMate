@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from app.takeoff.pricing import (
+    CATALOG_BASIS_NOTE,
     STALE_PRICE_DAYS,
     resolve_labor,
     resolve_material_price,
@@ -82,18 +83,32 @@ def test_material_price_regional_baseline_only_when_llm_priced():
     assert result.status == "ready"
 
 
-def test_material_price_missing_when_deterministically_priced():
+# The engine's own stored figure resolves on every path, under a label
+# that claims only what that path can claim. These three cases were
+# previously asserted the other way -- `missing` on anything but "llm" --
+# which is the gate that made the deterministic fallback publish $0 over
+# counted work (docs/specs/accurate-bid-logic.md S1).
+
+@pytest.mark.parametrize("source", ["deterministic", None, "", "something_new"])
+def test_material_price_falls_back_to_catalog_figure_on_every_non_llm_path(source):
     item = FakeItem(material_cost=Decimal("120"), quantity=Decimal("10"))
+    project = FakeProject(pricing_source=source)
+    result = resolve_material_price(item, project, None, None)
+    assert result.unit_price == Decimal("12")
+    assert result.source_label == "Catalog estimate"
+    assert result.status == "ready"
+    # The note says what it is and does not borrow the regional sentence.
+    assert result.basis_note == CATALOG_BASIS_NOTE
+    assert project.pricing_note not in result.basis_note
+
+
+def test_material_price_still_missing_when_there_is_no_stored_cost():
+    # The honest absence survives. A line nothing priced resolves to
+    # nothing, not to a catalog figure of zero.
+    item = FakeItem(material_cost=None, quantity=Decimal("10"))
     project = FakeProject(pricing_source="deterministic")
     result = resolve_material_price(item, project, None, None)
     assert result.unit_price is None
-    assert result.status == "missing"
-
-
-def test_material_price_missing_when_pricing_source_is_none():
-    item = FakeItem()
-    project = FakeProject(pricing_source=None)
-    result = resolve_material_price(item, project, None, None)
     assert result.status == "missing"
 
 
@@ -132,11 +147,37 @@ def test_labor_hours_estimated_basis_only_when_llm_priced():
     assert result.hours_source_label == "Estimated basis"
 
 
-def test_labor_hours_missing_when_deterministically_priced():
-    item = FakeItem(labor_hours=Decimal("5"), quantity=Decimal("10"))
+def test_labor_resolves_from_the_catalog_figure_on_the_deterministic_path():
+    item = FakeItem(labor_hours=Decimal("5"), quantity=Decimal("10"), labor_cost=Decimal("390"))
+    project = FakeProject(pricing_source="deterministic")
+    result = resolve_labor(item, project, None, company_rates=None, company_hours=None)
+    assert result.status == "ready"
+    assert result.hours_per_unit == Decimal("0.5")
+    assert result.hours_source_label == "Catalog estimate"
+    assert result.rate == Decimal("78")
+    assert result.rate_source_label == "Catalog estimate"
+    assert result.labor_cost == Decimal("390")
+    assert result.basis_note == CATALOG_BASIS_NOTE
+
+
+def test_labor_still_missing_when_there_are_no_stored_hours():
+    item = FakeItem(labor_hours=None, labor_cost=None)
     project = FakeProject(pricing_source="deterministic")
     result = resolve_labor(item, project, None, company_rates=None, company_hours=None)
     assert result.status == "missing"
+
+
+def test_labor_basis_note_describes_whichever_tier_resolved():
+    # A company standard supplies the hours and the engine's figure
+    # supplies the rate. The note has to describe the number that is
+    # there, which is the catalog rate, not the firm's hours.
+    item = FakeItem(labor_hours=Decimal("5"), labor_cost=Decimal("390"))
+    project = FakeProject(pricing_source="deterministic")
+    company_hours = type("H", (), {"hours_per_unit": Decimal("0.6")})()
+    result = resolve_labor(item, project, None, company_rates=None, company_hours=company_hours)
+    assert result.hours_source_label == "Company standard"
+    assert result.rate_source_label == "Catalog estimate"
+    assert result.basis_note == CATALOG_BASIS_NOTE
 
 
 def test_labor_rate_estimator_override_wins():
@@ -305,3 +346,40 @@ def test_unpriced_market_outcome_still_reaches_regional_baseline():
     item, project = FakeItem(), FakeProject(pricing_source="llm")
     result = resolve_material_price(item, project, None, None, market=_market(outcome="no_match"))
     assert result.source_label == "Regional baseline"
+
+
+# ---- The labels and the basis vocabulary stay in step ----
+
+def test_every_source_label_maps_into_the_basis_vocabulary():
+    """A tier this module can emit must be a key in `generate_cost`'s maps.
+
+    Both maps are read with `.get()`, so an unrecognised label resolves
+    to `None` -- which means no disclosure written and no exposure added
+    to the budget range. A new tier would then price lines while
+    silently narrowing the range it is supposed to widen, and nothing
+    would fail. Adding "Catalog estimate" is exactly the change that
+    could have done it.
+    """
+    from app.estimate.generate_cost import LABOR_BASIS, MATERIAL_BASIS
+
+    material_labels = {
+        "Project price", "Allowance", "Supplier quote", "Company price",
+        "Market estimate", "Regional baseline", "Catalog estimate", None,
+    }
+    labor_labels = {
+        "Estimator entered", "Company standard", "Company crew rate",
+        "Estimated basis", "Catalog estimate", None,
+    }
+    assert material_labels == set(MATERIAL_BASIS)
+    assert labor_labels == set(LABOR_BASIS)
+
+    # And the docstring on MaterialResolution.source_label is the
+    # readable copy of the same list, so it cannot drift either.
+    import app.takeoff.pricing as pricing_module
+    import inspect
+    annotation_line = next(
+        line for line in inspect.getsource(pricing_module.MaterialResolution).splitlines()
+        if "source_label" in line
+    )
+    for label in material_labels - {None}:
+        assert label in annotation_line

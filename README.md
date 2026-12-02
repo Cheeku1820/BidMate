@@ -45,6 +45,31 @@ Open http://localhost:5173, sign in with the account you created, create a proje
 
 ---
 
+## Get the bid corpus
+
+The engine's regression tests measure against eight real contractor bid sets — five vector, two raster, and one not yet asserted against — about 810 MB on disk, 770 MB to download. They are **not in the repo**: they are NDA'd drawings from named firms, so bid confidentiality keeps them out of git history ([`ROADMAP.md`](ROADMAP.md) §3.3), and two of the archives exceed GitHub's 100 MB file cap besides.
+
+They are distributed through an access-controlled bucket instead. Ask for credentials, put them in your environment, and pull the sets in:
+
+```bash
+export CORPUS_BUCKET=... CORPUS_ACCESS_KEY=... CORPUS_SECRET_KEY=...
+.enginevenv/bin/python scripts/corpus.py fetch
+```
+
+That lands them in `bid_examples/`, where [`api/tests/bid_set.py`](api/tests/bid_set.py) expects them. Each archive is verified against the SHA-256 digest committed in [`scripts/corpus-manifest.json`](scripts/corpus-manifest.json) before it is extracted — a mismatch is a hard failure rather than a warning, because the tests would otherwise run against a truncated set and report numbers nobody could reproduce.
+
+Fetch one set rather than all eight — most of the engine assertions only need the Unalaska drawings:
+
+```bash
+.enginevenv/bin/python scripts/corpus.py fetch "Unalaska Bid"   # 144 MB
+.enginevenv/bin/python scripts/corpus.py list                   # sizes and roles
+.enginevenv/bin/python scripts/corpus.py verify                 # check what's on disk
+```
+
+`BIDMATE_CORPUS` and `BIDMATE_BID_SET` still override the paths if you keep the sets elsewhere. Without the corpus the engine tests **skip rather than fail**, so a green suite on a fresh checkout does not mean those assertions ran — `verify` is how you tell. Whoever holds the bucket publishes a new set with `scripts/corpus.py upload`, then commits the regenerated manifest.
+
+---
+
 ## Try the multi-user behavior
 
 Open the app in **two browser windows side by side**, both signed in against the same project.
@@ -71,6 +96,8 @@ Once you've uploaded and processed a drawing set, the workspace surfaces whateve
 **Put the hours in time.** Open **Phases and schedule**. The hours the takeoff already resolved are split across the six stages electrical work runs in — demolition, rough-in, wire pull, gear, trim, close-out — sized by the firm's crew for each, and drawn as bars on a week grid with the weekly manpower chart a GC asks for underneath. Everything computed says so and can be typed over; an override says it is yours. Where the drawings phase the job — `E-1.0` against `XE-1.0`, as the example set does — **Propose phases from sheet numbers** offers the split and writes nothing until you confirm, as one undoable action. Flag a switchboard as long-lead and the timeline counts an order-by date back from the stage that installs it, from a lead time a supplier quoted or your firm entered. Nothing here changes what is counted.
 
 **Hand a GC a number before anything is approved.** Open **Estimate summary**. It exists the moment processing does — no approval step, no blocking gate — and every line says whether it was *Counted* from the documents or *Assumed*. An assumed line names what it rests on: a firm default, a market estimate, a rule of thumb, a length scaled off a sheet whose scale nobody confirmed. The budget range underneath the total is those assumptions' spread in dollars, not a confidence score. Type over any assumption and the number moves, attributed to you and undoable, and it survives the next run. Download it and every disclosure goes in the file with the total.
+
+**See what the engine could not count.** Where a symbol was counted but nobody could name it, where a sheet carries measured runs and no confirmed scale, where a sheet read far thinner than its neighbours, or where a system a job of this kind carries was never found at all, the takeoff now carries a **companion allowance line** beside the counted work. It is marked *Guessed* rather than *Counted*, it says in four fields what was found, why it matters, what to check, and which sheet to open, and it carries a confidence meter from 1 to 10 so you can tell at a glance which guesses are worth checking. Every guessed quantity is relative to what this project itself counted — a thin sheet is topped up to its own siblings' median, a missing system is a share of the electrical work actually found — so a project with nothing counted produces no guesses at all. A guess never writes a sheet's scale: the measured items stay *Missing information* and the export still blocks until a person sets it. What changes is that the estimate stops being silently short while that is outstanding.
 
 **Hit the blocking rule.** Click **Finish review** while any *Missing information* item remains. Completion is blocked, the blocking items are listed with direct links, and only *Needs attention* items can be carried forward — after an explicit acknowledgment checkbox.
 
@@ -103,9 +130,11 @@ Every sheet comes from an uploaded document, and the canvas now shows the real p
 
 The rendered page and the item's evidence crop are two witnesses to the same drawing, not one standing in for the other: the page shows where an item sits in context, the evidence — a crop of the source page around where it was counted, from the item detail panel's "View evidence" control — shows exactly what was read to count it.
 
-Takeoff items are drawn as **standard electrical symbols** — a circle with a bisecting line for a receptacle, a circle with an S for a switch, a crossed rectangle for a panel, a crossed circle for a high bay, a triangle for a data outlet — rather than generic pins. The symbol carries the item type, the ring color carries the review status, and the badge carries the warning. Three independent channels, no overloading.
+Takeoff items are drawn **one mark per counted placement** — where an item stands for forty-seven receptacles, forty-seven marks appear, each at the coordinate the engine counted it at. A mark is a translucent disc: the **fill** is the device system (lighting, power, low voltage, distribution, fire alarm, life safety, unclassified), the **ring** is the review status, and the **badge** is the warning. Four independent channels, no overloading. Status also carries a stroke treatment, so it survives a grayscale print without leaning on hue: dashed for *Missing information*, a double ring for *Estimator approved*, a heavier stroke for *Needs attention*. The device hue is deliberately decorative — the drafting symbol and the item panel carry device type too, so nothing required is lost without it.
 
-Canvas controls: drag to pan, scroll to zoom toward the cursor, fit-to-page, a live minimap showing item positions and the current viewport, layer toggles, find-on-sheet dimming, hover tooltips, and a two-click calibration tool.
+How much detail a mark carries depends on **how many marks are on screen**, not on the zoom number. Zoomed out over a dense sheet, each item collapses to a single mark with its placement count inside it. Below that threshold every placement draws individually, and closer still the **standard electrical symbol** appears inside the disc — a circle with a bisecting line for a receptacle, a circle with an S for a switch, a crossed rectangle for a panel, a crossed circle for a high bay, a triangle for a data outlet. Because the threshold counts marks rather than reading the zoom, switching a system off in the layers menu gets you the detailed view at the same zoom.
+
+Canvas controls: drag to pan, scroll to zoom toward the cursor, fit-to-page, a live minimap showing item positions and the current viewport, layer toggles, per-system toggles, find-on-sheet dimming, hover tooltips, and a two-click calibration tool. Neither set of toggles changes anything that is counted.
 
 ---
 
@@ -227,6 +256,8 @@ Below 1024px the workspace shows a "use a larger screen" message rather than deg
 - **The schedule stops at working days.** Phases, stages, crews, the weekly manpower chart, and long-lead order-by dates are built ([`docs/specs/phases-and-timeline.md`](docs/specs/phases-and-timeline.md)), but the calendar is Monday to Friday with no holidays and no overtime, phases run in order rather than through real dependencies, bars are edited in fields rather than dragged, and nothing imports the GC's own schedule. A lead time comes only from a supplier's quote or the firm's dated entry — flagged gear with neither says "Not yet quoted" and draws no date.
 - **Export produces a CSV, not yet a real Excel workbook.** The ROM download is a CSV for the same reason.
 - **The ROM stops at total direct cost.** Estimate summary carries no markup, overhead, profit, bond, or tax — that spread is the judgment a contractor is legally bound by, and no part of this system proposes it. Labor returned by the market feed is stored but still not resolved into the number.
+- **A guessed line cannot be sorted or filtered yet.** The takeoff table shows the *Guessed* tag and the confidence meter on every row, and the columns sort alphabetically like the rest — but sorting by money, labor hours, or confidence, in either direction, is the next slice. Until then a 400-item sheet's guesses are found by reading rather than by ranking.
+- **The confidence meter's starting numbers are not calibrated.** The ten base scores, the threshold at which a sheet counts as thin, the per-system shares, and the minimum sibling sample are each one named value with its reasoning beside it (`api/app/takeoff/confidence.py`, `api/app/estimate/complete.py`, `api/app/estimate/siblings.py`). They were set from the design's own ordering, not from a real bid set, and they are expected to move once one has been through them.
 - **All eleven screens from the original spec are routed and built**, along with Notes & assumptions. Several of the newer workspace additions in the project nav are not — Assemblies, Revisions, and Final review render as disabled with a reason, same for Company library, Integrations, and Help in the main nav. Labor and Material pricing are now built and routed, each carrying a pricing basis note. Estimate summary is built, and produces a CSV rather than a styled document, same as Export. See [`ROADMAP.md`](ROADMAP.md).
 - **The conversation panel is read-only.** It answers questions about the screen in view and says where a change is made; it does not propose or apply changes yet. It needs `ANTHROPIC_API_KEY` on the API container; without one the panel says so and nothing else is affected.
 - **Market estimates are catalog and shopping prices, not contractor net pricing.** The supplier price sheet is how a real quote gets in.

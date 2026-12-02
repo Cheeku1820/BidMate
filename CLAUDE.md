@@ -176,7 +176,15 @@ Uploaded files live in object storage (MinIO locally, S3 in deployment), under a
 
 Sheet space is a 1000 x 750 unit coordinate system. Item positions are in sheet units, so markers land on real plan geometry.
 
-Marker rendering keeps three channels independent: **glyph** = item type, **ring color** = review status, **badge** = warning present. Never collapse two of these into one.
+Marker rendering keeps four channels independent: **fill hue** = device system, **glyph** = item type, **ring** = review status, **badge** = warning present. Never collapse two of these into one. The canvas draws **one mark per counted placement**, not one per item — the coordinates were always in `Item.placements` and an item's centroid is frequently a spot with none of its devices on it ([`docs/specs/detections-on-the-drawing.md`](docs/specs/detections-on-the-drawing.md)).
+
+Three things about the fill channel, because it is the one that can quietly break the rest of this document:
+
+- **The device hue is not load-bearing.** It is a second carrier of something the glyph and the item panel already state, so grayscale and a colour-vision difference lose nothing required. That is the whole reason a status vocabulary which is never colour alone can tolerate a decorative palette beside it. `SYSTEM_HUE` in `lib/vocabulary.js` mirrors the `--sys-*` tokens in `styles.css`, and `systemColors.test.js` holds the mirror and the rule.
+- **No device hue may be — or sit near — a status hue.** Green on an unapproved device is the specific accident this prevents. `--slate` and `--plum` are spoken for too (note status, and the ROM's counted/assumed axis).
+- **Status gained a stroke treatment per label** — dashed for *Missing information*, a double ring for *Estimator approved*, a heavier stroke for *Needs attention* — because a thin ring beside a coloured fill is hue doing the work alone. This exists because of a deliberate trade: the estimator chose the treatment that colours the fill by device over the one that keeps status loudest, against the recommendation, knowing it makes status the quieter channel. Recorded here rather than lost, the way the confidence-meter amendment is.
+
+How much a mark shows is decided by **how many marks land in the viewport**, not by the zoom factor (`components/canvas/detailTier.js`). Above the budget each item collapses to one mark carrying its placement count; below it every placement draws; closer still the glyph appears inside the disc. Keying on density rather than zoom is what makes the system toggles load-bearing — switching a system off buys the detailed view at the same zoom — and the count inside a collapsed mark is what stops that tier reintroducing the centroid marker this design replaced.
 
 ## The engine is five agents
 
@@ -198,7 +206,9 @@ Rules that are easy to break here:
 - **Counting does not know what anything is.** It emits an unlabelled cluster of 47 shapes; Classification names it. This is what makes "find every one like this" a consequence of the architecture rather than a feature built on top.
 - **Conversation routes; it does not answer.** It resolves *which items* and *which field*, then hands to the owning agent. Two paths to a classification means two classifiers that will drift.
 - **Agents stop at total direct cost.** Markup, overhead, profit, and tax are an estimator-owned layer. No agent proposes a markup number.
-- **Confidence never renders.** It decides the status and orders the review queue, server-side. A visible percentage invites arithmetic on trust, which is the reasoning path that produces a confidently wrong bid.
+- **Confidence renders as an explained 1–10 meter, and never as a percentage.** This rule was "confidence never renders" until [`docs/specs/estimate-without-asking.md`](docs/specs/estimate-without-asking.md) amended it, deliberately, as the estimator's own call against a stated objection — so the reasoning is recorded here rather than lost. What renders is `Item.confidence`, a 1–10 score drawn as a bar (`src/components/takeoff/ConfidenceBar.jsx`), and what makes it admissible is `Item.confidence_reasons`: the score is **a sum of named sentences** from `api/app/takeoff/confidence.py`, so the product can always answer "why is this a 4". A percentage stays banned for the original reason — it invites arithmetic on trust, which is the reasoning path that produces a confidently wrong bid — and so does a score that cannot explain itself, which is exactly what `product-spec.md` §3's ban on *unexplained* confidence covers. Nothing unapproved reaches 10; 10 means a person checked it. The meter is a third axis in `--slate`, never a review hue: a bar that turned amber would read as *Needs attention*, and a red-to-green ramp would put green on work nobody approved.
+- **A guessed line is `Item.origin = "assumed"`, reads "Guessed", and is still `ready`.** The completion pass (`api/app/estimate/complete.py`) writes a **companion allowance item** for work the engine could not count, identify, or measure — real money on a real sheet, because only items add money and an assumption may only subtract. It is not a fifth label: it rides the counted/assumed axis in `--slate`/`--plum`, and the row's review status stays one of the four. *Needs attention* was the first proposal and was rejected for a good reason — attention items demand an acknowledgment at Export, which is the nagging this work removes. The confidence meter, not a warning label, is what tells an estimator whether to check. The counted line beside it is **read and never rewritten**; `merge.py` owns that row and would fight any write.
+- **A guess never writes `Sheet.scale`.** The most dangerous write in that design, and the answer is simply not to make it. A stored scale is indistinguishable from a confirmed one, so writing one would release every *Missing information* item on the sheet and let Export through on a guess. The money rides on a companion line and the sheet stays unscaled until a person says otherwise.
 
 ## Conventions
 
@@ -208,6 +218,7 @@ Rules that are easy to break here:
 - Tabular numerals (`className="tabular"`) on every quantity, count, and total.
 - Sentence case for all interface copy. No exclamation marks, no "successfully," no "please."
 - Run `npm run build` before committing — it catches most breakage.
+- **The engine's regression corpus is fetched, not committed.** Eight real bid sets, ~770 MB, in an access-controlled bucket: `scripts/corpus.py fetch` pulls them into `bid_examples/` and verifies each against the digests in `scripts/corpus-manifest.json`. They stay out of git because they are NDA'd drawings from named firms (ROADMAP.md 3.3) and the repo is public. Without the corpus the engine tests **skip rather than fail** — a green suite does not mean those assertions ran, which is the whole reason `api/tests/bid_set.py` reads an overridable path. `scripts/corpus.py verify` is how you tell.
 
 ## Open decisions, do not silently resolve
 

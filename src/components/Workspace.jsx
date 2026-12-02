@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { SYSTEMS } from "../lib/vocabulary.js";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { SYSTEMS, SYSTEM_HUE } from "../lib/vocabulary.js";
 import { Link, useNavigate } from "react-router-dom";
 import { useWorkspaceContext } from "./project/useWorkspaceContext.js";
 import { useConversationView, useConversationScreenContext } from "./conversation/screenContext.jsx";
@@ -72,7 +72,14 @@ export default function Workspace() {
   const [tool, setTool] = useState("pan");
   const [canvasQuery, setCanvasQuery] = useState("");
   const [showFind, setShowFind] = useState(false);
-  const [layers, setLayers] = useState({ detected: true, approved: true, rejected: false, measurements: true, warnings: true, legend: true });
+  /* `systems` filters which device systems are drawn on the canvas —
+     every one on by default, and like the layers above it changes
+     nothing that is counted.
+     docs/specs/detections-on-the-drawing.md §6.4.1. */
+  const [layers, setLayers] = useState({
+    detected: true, approved: true, rejected: false, measurements: true, warnings: true, legend: true,
+    systems: Object.fromEntries(Object.keys(SYSTEM_HUE).map((k) => [k, true])),
+  });
   const [menu, setMenu] = useState(null);
   const [modal, setModal] = useState(null);
   const [edit, setEdit] = useState(null);
@@ -105,13 +112,24 @@ export default function Workspace() {
   }, [sheetId, selectedItemId, setPresenceTarget]);
 
   const others = snapshot?.presence ?? [];
-  const remoteSelections = others.filter((p) => p.sheetId === sheetId && p.itemId).map((p) => ({ itemId: p.itemId, color: p.color, name: p.name }));
+  /* Memoised, with `select` below, because the canvas now draws one
+     mark per placement and memoises each item's marks on its props. A
+     fresh array or function identity here re-renders every mark on the
+     sheet on every keystroke in find-on-sheet.
+     docs/specs/detections-on-the-drawing.md §6.6. */
+  const remoteSelections = useMemo(
+    () => others.filter((p) => p.sheetId === sheetId && p.itemId).map((p) => ({ itemId: p.itemId, color: p.color, name: p.name })),
+    [others, sheetId]
+  );
 
-  function select(id) {
-    selectItem(id);
-    setEdit(null);
-    clearItemError();
-  }
+  const select = useCallback(
+    (id) => {
+      selectItem(id);
+      setEdit(null);
+      clearItemError();
+    },
+    [selectItem, clearItemError]
+  );
 
   function step(dir) {
     const list = items.filter((i) => i.sheetId === sheetId);

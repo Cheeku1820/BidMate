@@ -7,6 +7,43 @@
    label — never by hue alone.
    ============================================================ */
 
+/* How big a device's mark is drawn on the page, in paper units.
+
+   Deliberately NOT the device's real footprint. At 1/8" = 1'-0" on a
+   34" sheet one sheet unit is roughly three inches of building, so a
+   true-scale receptacle would be about one unit across — invisible —
+   and a panelboard eleven. A three-step ladder reads as scale without
+   claiming to be scale.
+
+   It lives here rather than beside the canvas because it is keyed on
+   the same value SymbolGlyph switches on, and splitting the two
+   guarantees they drift. docs/specs/detections-on-the-drawing.md §6.2. */
+
+const MARK_LARGE = 14; // gear an estimator can walk up to
+const MARK_MEDIUM = 9; // fixtures, and anything unrecognised
+const MARK_SMALL = 6; // devices in a wall
+
+const MARK_RADIUS = {
+  panel: MARK_LARGE,
+  disconnect: MARK_LARGE,
+  highbay: MARK_MEDIUM,
+  troffer: MARK_MEDIUM,
+  exit: MARK_MEDIUM,
+  unknown: MARK_MEDIUM,
+  receptacle: MARK_SMALL,
+  switch: MARK_SMALL,
+  data: MARK_SMALL,
+  junction: MARK_SMALL,
+  generic: MARK_SMALL,
+};
+
+/** An unrecognised symbol takes the middle step: a mark too small to
+ *  click is worse than one a little too big, and zero would hide the
+ *  device entirely. */
+export function markRadius(kind) {
+  return MARK_RADIUS[kind] || MARK_MEDIUM;
+}
+
 export function SymbolGlyph({ kind, color, size = 26 }) {
   const s = size / 26;
   const stroke = { stroke: color, strokeWidth: 1.9 / s, fill: "none", vectorEffect: "non-scaling-stroke" };

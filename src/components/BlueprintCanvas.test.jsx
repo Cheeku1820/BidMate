@@ -35,8 +35,8 @@ describe("BlueprintCanvas on real paper", () => {
   it("draws a marker stored at the sheet's centre at the paper's centre on a 3:2 page", () => {
     const items = [{ id: "i1", sheetId: "s1", x: 500, y: 375, status: "ready", symbol: "receptacle", name: "r", quantity: 1, unit: "ea", placements: [[500, 375]] }];
     const { container } = canvas(THREE_TWO, items);
-    const g = container.querySelector('g[transform^="translate"]');
-    expect(g.getAttribute("transform")).toBe("translate(500 333.5)");
+    const mark = container.querySelector('[data-item-id="i1"]');
+    expect([mark.getAttribute("cx"), mark.getAttribute("cy")]).toEqual(["500", "333.5"]);
     const paper = container.querySelector(".sheetpaper");
     expect(paper.style.width).toBe("1000px");
     expect(paper.style.height).toBe("667px");
@@ -48,7 +48,8 @@ describe("BlueprintCanvas on real paper", () => {
     const sheet = { ...THREE_TWO, widthPt: 0, heightPt: 0 };
     const items = [{ id: "i1", sheetId: "s1", x: 500, y: 375, status: "ready", symbol: "receptacle", name: "r", quantity: 1, unit: "ea" }];
     const { container } = canvas(sheet, items);
-    expect(container.querySelector('g[transform^="translate"]').getAttribute("transform")).toBe("translate(500 375)");
+    const mark = container.querySelector('[data-item-id="i1"]');
+    expect([mark.getAttribute("cx"), mark.getAttribute("cy")]).toEqual(["500", "375"]);
     expect(container.querySelector(".sheetpaper").style.height).toBe("750px");
   });
 
@@ -60,7 +61,7 @@ describe("BlueprintCanvas on real paper", () => {
     const { container } = canvas(THREE_TWO, items, { selectedId: "i1" });
     const poly = container.querySelector("polyline");
     expect(poly.getAttribute("points")).toBe("100,133.4 300,133.4");
-    const dots = [...container.querySelectorAll('g[aria-hidden="true"] circle')].map((c) => [c.getAttribute("cx"), c.getAttribute("cy")]);
+    const dots = [...container.querySelectorAll('[data-item-id="i1"]')].map((c) => [c.getAttribute("cx"), c.getAttribute("cy")]);
     expect(dots).toEqual([["200", "266.8"], ["400", "533.6"]]);
   });
 
@@ -122,5 +123,54 @@ describe("BlueprintCanvas brings the selected marker into view", () => {
       <BlueprintCanvas sheet={THREE_TWO} items={[mid, far]} selectedId="i1" onSelect={() => {}} layers={LAYERS} tool="pan" onCalibrate={() => {}} remoteSelections={[]} searchTerm="" />,
     );
     expect(stageTransform(container)).toEqual(before);
+  });
+});
+
+/* --- docs/plans/estimate-without-asking.md Task 13 -------------------
+   A companion allowance has no position on the page. Nothing was read,
+   so there is no coordinate and no evidence crop — the row shows why
+   the work is believed to be there instead.
+
+   Both marker filters checked only `path`, with no coordinate guard, so
+   a guessed line would have been drawn at an undefined position. One
+   visibly wrong marker costs the estimator's trust in every other
+   marker on the page, which is the whole argument ROADMAP 2.1 makes for
+   extracting placements rather than estimating them. */
+
+describe("a line that was never located on the page", () => {
+  const guessed = {
+    id: "g1", sheetId: "s1", x: null, y: null, path: null, status: "ready",
+    symbol: "", name: "Allowance — unidentified devices on E2.1",
+    quantity: 1, unit: "ls", origin: "assumed", placements: null,
+  };
+  const located = {
+    id: "i1", sheetId: "s1", x: 500, y: 375, status: "ready", symbol: "receptacle",
+    name: "20A duplex receptacle", quantity: 1, unit: "ea", placements: [[500, 375]],
+  };
+
+  it("draws no marker for it", () => {
+    const { container } = canvas(THREE_TWO, [guessed]);
+    expect(container.querySelectorAll('g[transform^="translate"]')).toHaveLength(0);
+  });
+
+  it("still draws located items beside it", () => {
+    const { container } = canvas(THREE_TWO, [guessed, located]);
+    const drawn = container.querySelectorAll("[data-item-id]");
+    expect(drawn).toHaveLength(1);
+    expect([drawn[0].getAttribute("cx"), drawn[0].getAttribute("cy")]).toEqual(["500", "333.5"]);
+  });
+
+  it("draws no measured polyline for a path-less guessed run", () => {
+    const { container } = canvas(THREE_TWO, [guessed]);
+    expect(container.querySelectorAll("polyline")).toHaveLength(0);
+  });
+
+  it("leaves it out of the minimap too, rather than plotting it at the origin", () => {
+    /* A dot at 0,0 on the minimap is a claim that something sits in the
+       top-left corner of the sheet. */
+    const { container } = canvas(THREE_TWO, [guessed, located]);
+    const dots = container.querySelectorAll(".minimap__dot");
+    expect(dots).toHaveLength(1);
+    expect(dots[0].style.left).not.toBe("NaN%");
   });
 });

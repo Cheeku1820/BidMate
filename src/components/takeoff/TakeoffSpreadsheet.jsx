@@ -35,6 +35,7 @@ import { STATUS } from "../../lib/vocabulary.js";
 import { countsTowardTotals } from "../../lib/rules.js";
 import { saveStateText } from "../../lib/format.js";
 import { COLUMNS, DEFAULT_VISIBLE, applicableColumns } from "./spreadsheetColumns.js";
+import ConfidenceBar from "./ConfidenceBar.jsx";
 import { useWorkspaceContext } from "../project/useWorkspaceContext.js";
 import { useConversationView } from "../conversation/screenContext.jsx";
 
@@ -141,7 +142,22 @@ export default function TakeoffSpreadsheet() {
 
     if (sort.key) {
       const column = columns.find((c) => c.key === sort.key);
-      if (column) {
+      if (column?.sortValue) {
+        // A column with a real ordering of its own (confidence, so far)
+        // sorts on that rather than on its rendered text. `null` means
+        // "no value", and those rows go last whichever direction is
+        // chosen — reversing a list that put them first would only move
+        // the problem to the other end.
+        const withKeys = result.map((item) => ({ item, key: column.sortValue(item) }));
+        const sign = sort.dir === "desc" ? -1 : 1;
+        withKeys.sort((a, b) => {
+          if (a.key === null && b.key === null) return 0;
+          if (a.key === null) return 1;
+          if (b.key === null) return -1;
+          return (a.key - b.key) * sign;
+        });
+        result = withKeys.map((entry) => entry.item);
+      } else if (column) {
         const withKeys = result.map((item) => ({ item, key: String(column.render(item, renderCtx)) }));
         withKeys.sort((a, b) => a.key.localeCompare(b.key));
         result = withKeys.map((entry) => entry.item);
@@ -395,6 +411,30 @@ export default function TakeoffSpreadsheet() {
                                 return (
                                   <td key={column.key}>
                                     <Pill status={displayStatus(item)} />
+                                  </td>
+                                );
+                              }
+                              // Counted or guessed — markup rather than a
+                              // string, because it is a tag with its own
+                              // hue. Reuses the ROM's `est-tag-*` pair
+                              // (`--slate`/`--plum`) rather than adding a
+                              // colour: one vocabulary, one set of tokens,
+                              // and originColors.test.js already guards it
+                              // off the four review hues.
+                              if (column.key === "origin") {
+                                const assumed = item.origin === "assumed";
+                                return (
+                                  <td key={column.key}>
+                                    <span className={assumed ? "est-tag est-tag-assumed" : "est-tag est-tag-counted"}>
+                                      {column.render(item, renderCtx)}
+                                    </span>
+                                  </td>
+                                );
+                              }
+                              if (column.key === "confidence") {
+                                return (
+                                  <td key={column.key}>
+                                    <ConfidenceBar value={item.confidence} reasons={item.confidenceReasons} />
                                   </td>
                                 );
                               }

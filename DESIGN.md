@@ -38,9 +38,13 @@ Remote selection is drawn as a dashed ring in the other reviewer's avatar color.
 
 ## Status and layer rules
 
-A marker's hue comes from review status, its glyph from item type, and its badge from warning presence. These three channels stay independent — a warning never changes the glyph, and item type never changes the hue.
+A mark's fill comes from the device system, its ring from review status, its glyph from item type, and its badge from warning presence. These four channels stay independent — a warning never changes the glyph, and the device system never changes the ring. Status carries a stroke treatment as well as a hue (dashed for missing, a double ring for approved, heavier for attention), because beside a coloured fill a thin ring would be hue doing the work alone.
+
+One mark is drawn per counted placement, not one per item. How much each shows depends on how many land in the viewport rather than on the zoom factor: above the budget an item collapses to a single mark carrying its placement count, below it every placement draws, and closer still the glyph appears inside the disc.
 
 Layer toggles filter what's drawn but never change what's counted. Hiding approved items does not remove them from the drawer totals. This is deliberate: an estimator who hides a layer to reduce clutter must not accidentally change the number they're about to bid.
+
+The per-system toggles follow exactly the same rule. They have a second job the layer toggles don't — because the detail threshold counts marks on screen, switching a system off is how an estimator gets individual placements back on a dense sheet without zooming in — but they still only filter what is drawn.
 
 Measured items whose scale is unconfirmed are drawn as **dashed** polylines. Confirmed measurements are solid. The dash is a second, redundant channel for the same information the color already carries.
 

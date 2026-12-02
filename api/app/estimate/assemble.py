@@ -78,6 +78,16 @@ GENERATION_FAILED = (
 NOTHING_READABLE = "No sheet in this set could be read, so nothing was counted."
 NOTHING_COUNTED = "The drawings were read but no Division 26 items were counted on them."
 EVERYTHING_EXCLUDED = "Every counted line is excluded by the scope assumptions below, so this estimate carries no cost."
+# Counted work that nothing could put a price on. The state this exists
+# to refuse is a published $0.00 standing over thirty-five counted lines
+# with no reason given, which is how the gate in `takeoff/pricing.py`
+# presented its own failure (docs/specs/accurate-bid-logic.md S1). A
+# total of zero and an absent total are opposite claims, and a document
+# that cannot tell them apart is worse than one that declines to print.
+NOTHING_PRICED = (
+    "Work was counted on these drawings but no price could be resolved for any of it, so this estimate "
+    "has no total. Set a company price or a project price on the lines below, or start the takeoff again."
+)
 
 
 def _assumption_line(row: Assumption, removed: Decimal | None) -> EstimateLineOut:
@@ -351,9 +361,15 @@ def _empty_reason(db: DbSession, project: Project, totals,
     checking the dollars instead reported "the drawings were read but
     nothing was counted" over a project whose every line scope had
     taken out -- the opposite claim.
+
+    Counted work priced at nothing is the one case that turns on the
+    dollars rather than the scope, and it has to: the lines are there,
+    the sheets were readable, nothing was excluded, and the total is
+    still zero. Presenting that as a number is the defect this case
+    closes.
     """
     if totals.item_count > 0:
-        return None
+        return NOTHING_PRICED if totals.direct_cost == 0 else None
     if exclude:
         return EVERYTHING_EXCLUDED
     sheets = list(db.scalars(select(Sheet).where(
@@ -431,4 +447,5 @@ def build_estimate_out(db: DbSession, project: Project) -> EstimateOut:
         qualifications=_qualifications(assumptions, removed),
         empty_reason=_empty_reason(db, project, totals, exclude),
         pending_reason=_pending_reason(db, project, totals, assumptions),
+        pricing_note=project.pricing_note or None,
     )

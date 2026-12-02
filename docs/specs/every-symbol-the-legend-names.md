@@ -401,3 +401,40 @@ The consequence to hold on to: Unalaska and Kittles read well (124 and 226
 templates), Pulte and United Utility read partially (72 and 78). Task 4 must not
 assume a template set is complete, and a sheet whose legend read thin should not
 present as a sheet with few devices.
+
+### Found while building Task 3, and deliberately left
+
+- **The densest page in the corpus cannot be read into memory at all.** Pulte
+  E-210 carries **1,681,411 paths**, ten times the 165k page §6.7 was written
+  against. `page.get_cdrawings()` materializes that as **+2,551 MB**, and
+  `docker-compose.yml` runs the worker at `mem_limit: 2g` — so a job built that
+  way is not slow in the container, it is killed, and the sheet comes back
+  failed for a reason nobody can read off the logs. `candidates.py` therefore
+  uses the `callback=` form, which hands over one path at a time and costs 1 MB
+  for the same page; a test asserts the ceiling. **Nothing else in the engine
+  currently does this**, and it is worth an audit: `documents._has_drawings()`
+  calls `get_cdrawings()` for its truthiness and `_is_raster()` calls
+  `get_drawings()`, both of which would pay the full 2.5 GB on this page. Today
+  neither fires on it — `_has_drawings` is short-circuited by the page having
+  images, and `_is_raster` returns early on the text check — so this is a live
+  hazard rather than a live bug, and it is one short-circuit away from biting.
+
+- **`CLUSTER_GAP` has no stable value and is not a measured constant.** Candidate
+  counts fall smoothly and steeply with cell size (5,216 → 48 on Unalaska E4.1
+  across gaps of 2 to 20) because a plan's marks are not separated by any one
+  distance. The value is pinned between two things the corpus *does* fix — a
+  glyph's internal stroke gaps are under 2 pt, and adjacent devices are about
+  10 pt apart — and set at the log midpoint. What would replace it is clustering
+  that uses the drawing's own structure rather than a global distance: paths
+  sharing a PDF content-stream group, or a `seqno` run, are usually one drafted
+  block, and `get_cdrawings` already reports `seqno` on every path.
+
+- **A real plan sheet has no hand-countable symbol total.** The plan's Task 3
+  asked for one. A candidate is a symbol-*sized* cluster, and an architectural
+  plan is full of furniture, door swings, grid bubbles and sheet-note callouts
+  at exactly that size — Unalaska E4.1 yields 2,631 candidates against perhaps a
+  dozen devices. Which of those is "a symbol" is the question Classification
+  answers, so the exact-count test is asserted on a page whose symbols the test
+  itself drew, and the real sheets carry the properties that can be checked on
+  them. Writing down a number and calling it hand-counted would have been the
+  fitted constant the plan's prerequisite forbids.

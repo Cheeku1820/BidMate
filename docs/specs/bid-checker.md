@@ -62,7 +62,7 @@ Each of the nine categories is graded Sound, Needs work or Fails. Fails means Pr
 
 ## Tested on
 
-Two past jobs, each bid drafted with the BidMate bidding prompt:
+Two past jobs, each bid drafted with the BidMate bidding prompt ([`docs/prompts/bidding-prompt.md`](../prompts/bidding-prompt.md)):
 
 | Job | Bid | Checker verdict | Midpoint gap | Proven-only gap |
 |---|---|---|---|---|

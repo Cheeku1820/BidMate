@@ -8,6 +8,7 @@ Five documents at the repository root are the entry points: `README.md` (how to 
 | `roadmap/` | What to do next and in what order. | `full-webapp-plan.md` governs sequencing now (phases A–G, with an audit of what each screen actually does). `ROADMAP.md` and `BUILD-STAGES.md` at the root remain the inventory and the stages. |
 | `specs/` | One **design** per feature — the decisions, the data shapes, the rules, what is out of scope. | When working on that feature, or on anything that touches it. A spec is amended when execution proves it wrong; the amendment says so. |
 | `plans/` | The executable task list for a spec, same file name. A plan in `plans/` is in flight; `plans/done/` holds every executed plan, unchanged — the record of each task, each review, each catch. | `plans/<name>.md` when executing; `plans/done/` when asking "why is it built this way." |
+| `prompts/` | Full instructions a model runs from, written for an estimator to read too. | `bidding-prompt.md` when changing how a bid is drafted; the bid checker's instructions live in `.claude/agents/bid-checker.md`. |
 | `archive/` | Superseded documents kept because something still cites them. | Rarely. `full-mvp.md` (superseded by the full plan); `engine-sheet-fidelity-findings.md` (became §1 of that spec). |
 
 ## Live and done
@@ -33,6 +34,7 @@ Five documents at the repository root are the entry points: `README.md` (how to 
 | Estimate-first pricing | `specs/estimate-first-pricing.md` | `plans/done/estimate-first-pricing.md` | merged |
 | Say what it is — the item panel's decision area | `specs/say-what-it-is.md` | `plans/done/say-what-it-is.md` | merged |
 | Phases and timeline | `specs/phases-and-timeline.md` | `plans/phases-and-timeline.md` | built on `claude/sweet-hellman-f7c3d0`, awaiting merge |
+| Bidding prompt — documents to a priced bid | `prompts/bidding-prompt.md` | — | written and tested on two past jobs; not wired into the app |
 | Bid checker — an independent second estimator | `specs/bid-checker.md` | — | agent built (`.claude/agents/bid-checker.md`); in-app button not built |
 
 ## Adding a document

@@ -33,6 +33,7 @@ Five documents at the repository root are the entry points: `README.md` (how to 
 | Estimate-first pricing | `specs/estimate-first-pricing.md` | `plans/done/estimate-first-pricing.md` | merged |
 | Say what it is — the item panel's decision area | `specs/say-what-it-is.md` | `plans/done/say-what-it-is.md` | merged |
 | Phases and timeline | `specs/phases-and-timeline.md` | `plans/phases-and-timeline.md` | built on `claude/sweet-hellman-f7c3d0`, awaiting merge |
+| Bid checker — an independent second estimator | `specs/bid-checker.md` | — | agent built (`.claude/agents/bid-checker.md`); in-app button not built |
 
 ## Adding a document
 

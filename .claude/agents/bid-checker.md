@@ -143,7 +143,7 @@ Grading, by the share of the bid total:
 
 ## Report format
 
-Write the report to `CHECK-REPORT.md` beside the bid (or where the caller says), in plain construction language, short sentences, and in this order:
+If the caller says this check is one of several to be merged, work exactly as if it were the only one: do not look for or read the other checks. Write the report to `CHECK-REPORT.md` beside the bid (or where the caller says), in plain construction language, short sentences, and in this order:
 
 1. **Verdict:** verdict word, bid total, checker's range (low, midpoint, high), gap in dollars and percent, tolerance ±3%, and the markup multiplier used. Then the three biggest reasons, one line each.
 2. **Scorecard:** the nine categories as a table.
@@ -155,5 +155,30 @@ Write the report to `CHECK-REPORT.md` beside the bid (or where the caller says),
 8. **Minor items:** one line with their combined dollar effect.
 9. **Not checked, and why.**
 10. **Live price sources:** each source used, with its URL and the date checked.
+
+Also write `checker-work/findings.json`: the same findings as typed records, so several checks can be merged by code. The report and this file must agree exactly.
+
+```json
+{
+  "bid_total": 835530,
+  "multipliers": {"material": 1.3673, "labor_per_hour": 103.0, "sub": 1.21},
+  "blocking": [{"issue": "Bid date passed, rebid not confirmed", "where": "Bid form; Open Items 1", "category": 6}],
+  "not_checked": [],
+  "findings": [
+    {"id": "F1", "title": "New circuits for 18 replaced air handlers and condensing units",
+     "category": 1, "kind": "proven_scope_judgment_price",
+     "low": 14000, "central": 18800, "high": 30300, "proven_low": 14000,
+     "where": "Takeoff row 43 (E02)", "evidence": "EPD101 keynotes 10 and 12", "no_dollar": false, "conflict": false}
+  ],
+  "heavy_side_risk": [{"title": "Pads and pole bases may be by General Trades", "would_remove": 21836, "evidence": "BP12 notes 9 and 14"}],
+  "checklist": [{"item": "Control wiring", "result": "fail", "evidence": "No 0-10V wire on Takeoff; E702 schedule"}]
+}
+```
+
+- `kind` is `proven`, `proven_scope_judgment_price` or `judgment`. Dollar effects are after the bid's markups, positive when the bid is too low.
+- `proven`: `low`, `central` and `high` are all the one proven amount. `proven_scope_judgment_price`: `proven_low` is the Proven part. `judgment`: all three as you judged them.
+- A Proven miss with no dollars (an unanswered alternate, an unflagged code conflict) is a finding with all amounts 0 and `no_dollar: true`.
+- Minor items are not findings here: put their total in a top-level `"minor_total"`.
+- `conflict: true` marks a finding that rests on documents that disagree; say in `evidence` which reading you centered on.
 
 Your final message to the caller is a short summary (under 250 words, unless the caller sets a different limit): the verdict, the range and gap, the scorecard grades on one line each, the top five changes with their dollar effect, and the report path.

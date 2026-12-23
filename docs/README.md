@@ -35,7 +35,7 @@ Five documents at the repository root are the entry points: `README.md` (how to 
 | Say what it is — the item panel's decision area | `specs/say-what-it-is.md` | `plans/done/say-what-it-is.md` | merged |
 | Phases and timeline | `specs/phases-and-timeline.md` | `plans/phases-and-timeline.md` | built on `claude/sweet-hellman-f7c3d0`, awaiting merge |
 | Bidding prompt — documents to a priced bid | `prompts/bidding-prompt.md` | — | written and tested on two past jobs; not wired into the app |
-| Bid checker — an independent second estimator | `specs/bid-checker.md` | — | agent built (`.claude/agents/bid-checker.md`); in-app button not built |
+| Bid checker — an independent second estimator | `specs/bid-checker.md` | — | three checkers merged by `.claude/agents/bid-check-merger.md` and `scripts/bid-check/merge_checks.py`; in-app button not built |
 
 ## Adding a document
 

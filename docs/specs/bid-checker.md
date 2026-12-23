@@ -12,8 +12,20 @@ The agent's full instructions are in [`.claude/agents/bid-checker.md`](../../.cl
 
 ## How it runs
 
-- **Automatically, after every bid.** Whenever a bid is drafted, the checker runs on it without anyone asking.
-- **On demand, from a "Check my bid" button (not built yet).** The contractor can rerun it any time, for example after editing quantities or entering a supplier quote. The button belongs on the estimate screen. It starts a fresh checker each time, never one that has seen the earlier check.
+- **As three checks, merged.** Three checkers run in parallel. Each one is independent and blind to the others, and each writes its report plus its findings as typed records (`checker-work/findings.json`). A merger ([`.claude/agents/bid-check-merger.md`](../../.claude/agents/bid-check-merger.md)) then:
+  - matches the same finding across the three checks;
+  - reopens the documents to verify any Proven claim that only some checks made;
+  - hands the matched records to [`scripts/bid-check/merge_checks.py`](../../scripts/bid-check/merge_checks.py), which computes the range, verdict and scorecard.
+
+  The language work and the arithmetic are kept apart: the same matched findings always give the same number.
+- **Automatically, after every bid.** Whenever a bid is drafted, the merged check runs on it without anyone asking.
+- **On demand, from a "Check my bid" button (not built yet).** The contractor can rerun it any time, for example after editing quantities or entering a supplier quote. The button belongs on the estimate screen. It starts fresh checkers each time, never ones that have seen an earlier check.
+
+**How checks are merged:**
+- **Scope findings are a union.** A required item any check proved missing is kept. It is priced at the median of the checks that found it, leaving out a check that found only part of it.
+- **Price judgments take the median across all checks.** A check that looked at the line and raised nothing counts as $0, so one check's outlier price is damped and a price two of three agree on stands.
+- **Low and high** are the lowest low and the highest high.
+- **Every finding says "found by N of 3 checks".** It is a count, never shown as a percentage.
 
 ## What it does, in order
 
@@ -81,10 +93,20 @@ Every check recomputed the workbook totals exactly. Each check produced fixes to
 
 What held steady across all three: the missing NVR and licenses, the missing 0-10V dimming wire, the spec-forbidden savings options, the blank bond, and totals that recompute exactly.
 
-The conflict rule (center a document conflict on the more costly reading) did what it was meant to: the third check centered every conflict that way and said so. It does not address either cause above. Options under consideration:
-1. Run several independent checks and merge them: keep every Proven finding any run found, and take the median of the Judgment prices.
-2. Anchor Judgment prices to the firm's price book and past bids, instead of the checker's own judgment.
-3. Base the verdict on the Proven-only gap, and show Judgment as a separate price-risk band.
+The conflict rule (center a document conflict on the more costly reading) did what it was meant to: the third check centered every conflict that way and said so. It does not address either cause above, so checks are now merged (see "How it runs").
+
+**The merged result for TSC:** **Light**, midpoint +8.4%, proven-only +4.6%. It took the three checks above (+8.7%, +2.4%, +13.7%) and kept the real misses any of them found:
+- new circuits for 18 replaced air handlers and condensing units (found by 3 of 3);
+- the NVR server and licenses (3 of 3);
+- MC above ceilings, against Addendum 3 (2 of 3);
+- 0-10V dimming wire (2 of 3);
+- emergency lighting not in its own conduit (1 of 3, verified in the documents).
+
+The merger read the cited documents for every Proven finding the second check had passed over, and each one held. That check's "Accurate" was wrong. Price judgments landed at the median, so the generator, AV and Cat 6A outliers were damped.
+
+**Still open:**
+- **Repeatability of the merged check** has not been measured. That needs two separate merged checks of the same bid, six checkers in all.
+- **Price anchoring.** Judgment prices would steady further if they were anchored to the firm's price book and past bids instead of the checkers' own judgment.
 
 ## Not built yet
 

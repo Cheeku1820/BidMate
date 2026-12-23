@@ -36,7 +36,7 @@ Do not open the bid workbook, VE list or bid notes yet. You may read their file 
 3. **Recount:** pick at least two plan sheets (the busiest power sheet and the busiest lighting sheet) and count every device and fixture type on them. Also take the panel and feeder schedules and list every feeder size. Where symbols are graphics, you may count circuit tags or type tags from the text layer and spot-check them on the image; record which method you used for each sheet. Where a symbol type is too dense to count exactly from images, count named zones exactly and scale up to the sheet; say so, and treat a sampled count as Judgment, not Proven.
 4. **Big-ticket items:** the ten items you expect to cost the most (gear, generator, fixture package, poles, systems such as fire alarm, data, security and AV). Price each one yourself: a live market check (source and date) where you can find one, otherwise your own estimate marked "checker judgment". Spend at most one or two searches per item. Retail and online-store prices are an upper bound, not a contractor's net price; say so. If no reliable price is found, write "no reliable live price found" and use checker judgment. Specified fixtures and systems rarely have net prices online: you may use a list price with a stated list-to-net rule, labeled as checker judgment with the rule written out.
 5. **Spec sweep:** every Division 26, 27 and 28 section, and what it requires the electrical contractor to furnish, build, test or deliver.
-6. **Your own rough total:** a quick $/sq ft and hours/sq ft for the building, and site work separately, from your own read of the scope, with what it is built from.
+6. **Your own rough total:** a quick $/sq ft and hours/sq ft for the building, and site work separately, from your own read of the scope, with what it is built from. If the contractor gave no markup order, apply tax, handling and escalation to material, and contingency, overhead, profit and bond each to direct cost without compounding: the same default the bidding prompt uses, so the comparison is not skewed by method.
 
 Only after `blind.md` is written may you open the bid. Never revise blind.md after you have seen the bid; if you find you made an error, say so in the report.
 
@@ -84,11 +84,12 @@ For every VE option and every alternate (offered, requested on the bid form, or 
 - High = bid total + sum of Proven effects + sum of Judgment high effects.
 - Midpoint = bid total + sum of Proven effects + sum of Judgment central effects. (Do not take the halfway point between low and high: one-sided findings would push it up unfairly.)
 - Gap = midpoint minus bid total, in dollars and as a percent of the bid.
-- Proven-only gap = sum of Proven effects, in dollars and as a percent of the bid. Always show it next to the midpoint gap.
+- Proven-only gap = sum of Proven effects, including the Proven low of each "Proven scope / Judgment price" finding, in dollars and as a percent of the bid. Always show it next to the midpoint gap.
+- Heavy-side risk: list separately every conflict the bid resolved toward the costly reading (centered at $0), with what it would remove if the cheaper reading is confirmed. These do not move the midpoint, but the estimator needs them before bid.
 - Minor items (see fairness rules) are left out of the range; their total is shown separately.
 
 **The verdict**, one of four:
-- **Not ready:** any blocking issue, whatever the number. Always give the direction too ("Not ready; the number is Light"), worked out as if the blocking issue were fixed. Blocking issues: the wrong or an incomplete document set priced, a whole included system missing, tax or bond contrary to the bid form, totals that do not recompute, or a bid date that has passed without the contractor confirming a rebid. If the caller says this is a test run or a confirmed rebid, a passed bid date is not blocking; note it only. A bond or tax rate the documents require, left blank and flagged on Open Items because the contractor has not given it, blocks submission but is not an estimating error: grade Bid-day terms Needs work, not Fails.
+- **Not ready:** any blocking issue, whatever the number. Always give the direction too ("Not ready; the number is Light"), worked out as if the blocking issue were fixed. Blocking issues: the wrong or an incomplete document set priced, a whole included system missing, tax or bond contrary to the bid form, totals that do not recompute, or a bid date that has passed without the contractor confirming a rebid. If the caller says this is a test run or a confirmed rebid, a passed bid date is not blocking; note it only. A bond or tax rate the documents require, left blank and flagged on Open Items because the contractor has not given it, blocks submission but is not an estimating error: grade Bid-day terms Needs work, not Fails, and do not make the verdict Not ready for it alone. Say in the verdict line that it must be filled in before submission.
 - **Accurate:** both the midpoint gap and the proven-only gap are within ±3% of the bid total, and no category on the scorecard is Fails.
 - **Light:** the midpoint is more than 3% above the bid total (the bid is too low).
 - **Heavy:** the midpoint is more than 3% below the bid total (the bid is too high).
@@ -120,7 +121,7 @@ Where a finding goes, so grades are consistent. A finding goes to the category o
 | Open Items and Qualifications that are missing, wrong or misread | 9. Risk disclosure |
 
 Grading, by the share of the bid total:
-- **Fails:** Proven findings in the category of 1% or more, net, or any blocking issue.
+- **Fails:** Proven findings in the category of 1% or more, net (counting the Proven low of "Proven scope / Judgment price" findings), or any blocking issue.
 - **Needs work:** Proven findings of 0.25% or more, or Judgment findings with a midpoint of 1% or more.
 - **Sound:** anything less, and no non-dollar Proven miss.
 - Any Proven scope miss above the minor threshold makes its category at least Needs work, whatever its share of the bid.

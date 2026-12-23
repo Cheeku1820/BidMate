@@ -67,7 +67,7 @@ Two past jobs, each bid drafted with the BidMate bidding prompt ([`docs/prompts/
 | Job | Bid | First check | Recheck on the updated instructions |
 |---|---|---|---|
 | Pulte Sagebriar Clubhouse (new build, 18,530 sf) | $827,991 | Light: +8.9% midpoint, +3.1% proven | Light: +7.2% midpoint, +1.3% proven |
-| TSC Nutrition & Technology (renovation, multi-prime, 12,000 sf) | $835,530 | Not ready; number Light, +8.7% | Accurate: +2.4% midpoint, +0.4% proven |
+| TSC Nutrition & Technology (renovation, multi-prime, 12,000 sf) | $835,530 | Not ready; number Light, +8.7% | Accurate: +2.4% midpoint, +0.4% proven. Third check, with the conflict rule: Light, +13.7% midpoint, +5.4% proven |
 
 Every check recomputed the workbook totals exactly. Each check produced fixes to the instructions, and those fixes are in the agent file. The ones that mattered most:
 - a mandatory checklist, which caught the missing 0-10V dimming wire the first Pulte check had missed;
@@ -75,11 +75,16 @@ Every check recomputed the workbook totals exactly. Each check produced fixes to
 - grades for misses that carry no dollar value, such as an unanswered bid-form alternate, a breaker larger than the equipment allows, or a savings option the spec forbids;
 - a table that says which category each kind of finding goes in.
 
-**Repeatability.** The two TSC checks disagreed: Light, then Accurate. The cause was two scope conflicts that each check centered differently:
-- whether 18 replaced air handlers and condensing units need new circuits;
-- whether pads and pole bases belong to General Trades.
+**Repeatability is the open problem.** Three independent checks of the same TSC bid gave midpoints of +8.7%, +2.4% and +13.7%: Light, Accurate, Light. The spread is wider than the ±3% tolerance itself, for two reasons:
+- **Coverage depth.** Each check found real items the others missed. Only the third caught that Addendum 3 allows MC cable only inside walls, which moves every above-ceiling run to conduit (+$16.5k). Only the first and third counted new circuits for the 18 replaced air handlers and condensing units.
+- **Judgment prices on sub budgets.** With nothing quoted, the AV, generator, fire alarm, MDP and video budgets were each judged by the checker alone. Its material-price findings came to +$44k, +$16k and +$46k across the three runs.
 
-The second check centered both at $0, on the grounds that the bid could be right. The instructions now settle this the way the bidding prompt does: when documents conflict, the central figure is the cost of the more costly reading for the electrical contractor, and an RFI question is listed. TSC has not been rechecked under that rule yet. Until repeatability is measured, run two independent checks on any bid that lands near the ±3% line.
+What held steady across all three: the missing NVR and licenses, the missing 0-10V dimming wire, the spec-forbidden savings options, the blank bond, and totals that recompute exactly.
+
+The conflict rule (center a document conflict on the more costly reading) did what it was meant to: the third check centered every conflict that way and said so. It does not address either cause above. Options under consideration:
+1. Run several independent checks and merge them: keep every Proven finding any run found, and take the median of the Judgment prices.
+2. Anchor Judgment prices to the firm's price book and past bids, instead of the checker's own judgment.
+3. Base the verdict on the Proven-only gap, and show Judgment as a separate price-risk band.
 
 ## Not built yet
 

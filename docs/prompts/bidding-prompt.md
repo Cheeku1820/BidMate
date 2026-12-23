@@ -135,6 +135,7 @@ The model turns the plans into a building you can walk through, with a proposed 
    - exposed, mechanical and electrical rooms, roofs: conduit, of the type the spec names;
    - underground and under slab: the buried conduit type the spec names, below frost line;
    - site lighting: conduit in trench, with the minimum wire size the site notes require.
+   Read the wiring-method section of every addendum before routing: an addendum that narrows where MC is allowed (for example "only concealed in walls") changes every route above the ceiling to conduit. Emergency circuits go in their own raceway where the spec says so.
 4. Where devices share a wall, drop through the wall instead of going up and back down each time.
 5. Where several home runs head the same way, show the option of sharing one conduit, within the spec's limit on current-carrying conductors and with derating.
 6. Size every wire and conduit from the feeder schedule, panel schedule and voltage-drop table. Upsize long 20 A runs per the voltage-drop table. Where a run is longer than the table covers, or a plan tag is smaller than the table needs at the routed length, calculate voltage drop from the actual load and length, show the calculation, use the size the documents' voltage-drop limit requires, and mark it Needs attention.

@@ -246,6 +246,7 @@ Do all of these and report the result of each:
 - Fixture totals match the schedule or count sheet, or the difference is listed.
 - **In range:** report the building and the site separately (building $/sq ft and hours/sq ft on the building area; site work as its own total), then compare each with the contractor's history, or with a range you state together with its source (a published cost guide, named with its edition and year, or the contractor's past bids in BidMate). Outside the range is Needs attention, with the likely reason and what drives the number. If there is no history and no sourced range, say the check could not be done, show the $/sq ft and hours/sq ft anyway, and put it on Open Items. Never make up a range.
 - Nothing is priced twice: for example, a panel replacement line that already includes reconnecting circuits and a separate reconnect line, or a display counted as both new and owner-existing.
+- Qualifications and the takeoff agree: nothing excluded on Qualifications is priced on the takeoff, and nothing priced is listed as by others. Where the documents conflict on who does it, price it, list the RFI question, and say so in both places.
 - Every specification section in Divisions 26, 27 and 28 is mapped to takeoff lines, an allowance or an exclusion.
 - Every addendum change is traced to the takeoff lines it affects (for example, a change to where MC cable is allowed changes every line that uses MC there).
 - Tax, bond and wage treatment match the bid instructions and bid form.

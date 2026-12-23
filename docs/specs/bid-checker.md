@@ -64,19 +64,22 @@ Each of the nine categories is graded Sound, Needs work or Fails. Fails means Pr
 
 Two past jobs, each bid drafted with the BidMate bidding prompt ([`docs/prompts/bidding-prompt.md`](../prompts/bidding-prompt.md)):
 
-| Job | Bid | Checker verdict | Midpoint gap | Proven-only gap |
-|---|---|---|---|---|
-| Pulte Sagebriar Clubhouse (new build, 18,530 sf) | $827,991 | Light | +8.9% | +3.1% |
-| TSC Nutrition & Technology (renovation, multi-prime, 12,000 sf) | $835,530 | Not ready (passed bid date, bond blank); number Light | +8.7% | — |
+| Job | Bid | First check | Recheck on the updated instructions |
+|---|---|---|---|
+| Pulte Sagebriar Clubhouse (new build, 18,530 sf) | $827,991 | Light: +8.9% midpoint, +3.1% proven | Light: +7.2% midpoint, +1.3% proven |
+| TSC Nutrition & Technology (renovation, multi-prime, 12,000 sf) | $835,530 | Not ready; number Light, +8.7% | Accurate: +2.4% midpoint, +0.4% proven |
 
-Both checks recomputed the workbook totals to the cent. Both tests produced fixes to the instructions, and those fixes are in the agent file now:
-- the midpoint is now built from central estimates, not the halfway point, which had leaned every result toward Light;
-- a checklist is now mandatory;
-- vertical runs and control wiring are now checked as separate lines;
-- some categories can now be graded down for misses that carry no dollar value;
-- a table now says which category each kind of finding belongs to.
+Every check recomputed the workbook totals exactly. Each check produced fixes to the instructions, and those fixes are in the agent file. The ones that mattered most:
+- a mandatory checklist, which caught the missing 0-10V dimming wire the first Pulte check had missed;
+- a midpoint built from central estimates, because the halfway point had pushed every result toward Light;
+- grades for misses that carry no dollar value, such as an unanswered bid-form alternate, a breaker larger than the equipment allows, or a savings option the spec forbids;
+- a table that says which category each kind of finding goes in.
 
-Both jobs are being rechecked on the updated instructions.
+**Repeatability.** The two TSC checks disagreed: Light, then Accurate. The cause was two scope conflicts that each check centered differently:
+- whether 18 replaced air handlers and condensing units need new circuits;
+- whether pads and pole bases belong to General Trades.
+
+The second check centered both at $0, on the grounds that the bid could be right. The instructions now settle this the way the bidding prompt does: when documents conflict, the central figure is the cost of the more costly reading for the electrical contractor, and an RFI question is listed. TSC has not been rechecked under that rule yet. Until repeatability is measured, run two independent checks on any bid that lands near the ±3% line.
 
 ## Not built yet
 

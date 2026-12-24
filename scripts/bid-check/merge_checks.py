@@ -20,6 +20,9 @@ merge-input.json:
      "kind": "proven" | "proven_scope_judgment_price" | "judgment",
      "no_dollar": false, "conflict": false,
      "not_checked_by": ["check-2"],          # checks that skipped this line
+     "area": "lighting wiring and controls",  # work area, from the merger's list
+     "family": "lighting-wiring",            # optional: groups on the same work
+     "family_title": "...",
      "members": {"check-1": {"low": 0, "central": 0, "high": 0, "proven_low": 0,
                              "partial": false}, ...}}
   ]
@@ -36,6 +39,15 @@ Merge rules:
   drag down the whole finding's price.
 - A check named in "not_checked_by" skipped that line: it casts no $0 vote.
 - Low is the lowest low and high the highest high among the checks.
+- Groups that share a "family" cover the same work, split differently by
+  different checks (for example lighting circuit rework and 0-10V wire to the
+  same fixtures). They are joined before pricing: each check's parts are added
+  up, and the family is priced on those per-check totals. Taking a median of
+  each part and then adding the medians would make the price depend on where
+  each check drew the line. All groups in a family must share a category. The
+  family is Proven only if every part is; Judgment only if every part is;
+  otherwise it is Proven scope with a Judgment price, and its proven floor is
+  the sum of the parts' proven amounts.
 """
 import json
 import statistics
@@ -51,6 +63,64 @@ CATEGORIES = {
 
 def median(values):
     return float(statistics.median(values)) if values else 0.0
+
+
+FIELDS = ("low", "central", "high", "proven_low")
+
+
+def part_amounts(kind, m):
+    """One member's amounts, with the proven floor made explicit for each kind."""
+    if kind == "proven":
+        return {f: float(m["central"]) for f in FIELDS}
+    out = {f: float(m.get(f, 0.0)) for f in ("low", "central", "high")}
+    out["proven_low"] = float(m.get("proven_low", m["low"])) if kind == "proven_scope_judgment_price" else 0.0
+    return out
+
+
+def join_families(groups):
+    """Join groups that share a family into one group per family, in input order."""
+    families, order = {}, []
+    for g in groups:
+        key = g.get("family") or g["id"]
+        if key not in families:
+            families[key] = []
+            order.append(key)
+        families[key].append(g)
+    joined = []
+    for key in order:
+        parts = families[key]
+        if len(parts) == 1:
+            joined.append(parts[0])
+            continue
+        cats = {p["category"] for p in parts}
+        if len(cats) != 1:
+            raise ValueError(f"family {key!r} spans categories {sorted(cats)}; a family must share one")
+        kinds = {p["kind"] for p in parts}
+        kind = kinds.pop() if len(kinds) == 1 else "proven_scope_judgment_price"
+        members = {}
+        for p in parts:
+            for run, m in p["members"].items():
+                a = part_amounts(p["kind"], m)
+                tot = members.setdefault(run, {f: 0.0 for f in FIELDS} | {"_parts": 0, "_partial": 0})
+                for f in FIELDS:
+                    tot[f] += a[f]
+                tot["_parts"] += 1
+                tot["_partial"] += 1 if m.get("partial") else 0
+        for m in members.values():
+            # partial only if every part this check found was itself partial
+            m["partial"] = m.pop("_partial") == m.pop("_parts")
+        skipped = set.intersection(*[set(p.get("not_checked_by", [])) for p in parts])
+        joined.append({
+            "id": "+".join(p["id"] for p in parts),
+            "title": parts[0].get("family_title") or "; ".join(p["title"] for p in parts),
+            "category": cats.pop(), "kind": kind,
+            "no_dollar": all(p.get("no_dollar") for p in parts),
+            "conflict": any(p.get("conflict") for p in parts),
+            "not_checked_by": sorted(skipped),
+            "members": members,
+            "parts": [p["id"] for p in parts],
+        })
+    return joined
 
 
 def merge_group(g, runs, not_checked):
@@ -81,6 +151,7 @@ def merge_group(g, runs, not_checked):
         raise ValueError(f"{g['id']}: unknown kind {kind!r}")
     return {
         "id": g["id"], "title": g["title"], "category": g["category"], "kind": kind,
+        "parts": g.get("parts", [g["id"]]),
         "no_dollar": bool(g.get("no_dollar")), "conflict": bool(g.get("conflict")),
         "found_by": len(found_by), "of": len(runs),
         "low": round(low), "central": round(central), "high": round(high), "proven": round(proven),
@@ -107,7 +178,7 @@ def main(path, out=None):
     bid = float(data["bid_total"])
     runs = data["runs"]
     not_checked = data.get("not_checked", {})
-    rows = [merge_group(g, runs, not_checked) for g in data["groups"]]
+    rows = [merge_group(g, runs, not_checked) for g in join_families(data["groups"])]
     blocking = [b for b in data.get("blocking", []) if b.get("verified")]
     if data.get("test_run"):
         blocking = [b for b in blocking if not b.get("bid_date")]

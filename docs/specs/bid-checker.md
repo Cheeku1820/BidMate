@@ -1,6 +1,6 @@
 # The bid checker: a second estimator who did not write the bid
 
-Written 2026-12-23. Updated 2026-12-24 with the repeatability test of the merged check.
+Written 2026-12-23. Updated 2026-12-24 with the repeatability test of the merged check and the grouping fix.
 
 ## Why
 
@@ -24,6 +24,7 @@ The agent's full instructions are in [`.claude/agents/bid-checker.md`](../../.cl
 **How checks are merged:**
 - **Scope findings are a union.** A required item any check proved missing is kept. It is priced at the median of the checks that found it, leaving out a check that found only part of it.
 - **Price judgments take the median across all checks.** A check that looked at the line and raised nothing counts as $0, so one check's outlier price is damped and a price two of three agree on stands.
+- **Findings on the same work are priced together.** When checks split one piece of work differently, for example lighting circuit rework and 0-10V wire to the same fixtures, the merger joins those findings into one family. The script adds up each check's parts before taking the median, so the price does not depend on where each check drew the line.
 - **Low and high** are the lowest low and the highest high.
 - **Every finding says "found by N of 3 checks".** It is a count, never shown as a percentage.
 
@@ -123,14 +124,34 @@ The merger read the cited documents for every Proven finding the second check ha
   - New circuits for the 18 replaced air handlers and condensing units: +$16.0k against +$15.7k.
   - The NVR and licenses: found 3 of 3 in both sets.
 
-**What still moves the number:**
-- **How a finding is grouped.** Set A carried lighting branch rework and 0-10V wire as two lines, +$21.6k together. Set B carried them as one line, +$13.9k.
-- **Sub-budget judgments.** Fire alarm came to +$13.3k in A and +$6.1k in B. AV came to +$6.0k in A and +$12.1k in B. Each fire alarm and AV pair roughly offsets.
+**Fixing how findings are grouped.** In the first pair of merges, the main difference was bookkeeping. Set A carried lighting circuit rework and 0-10V wire as two findings, priced each piece at its own median, and added them: +$21.6k. Set B carried them as one finding: +$13.9k. The checks had split the same work differently, so the price depended on where each check drew the line.
+
+The fix:
+- **The merger now gives every group a work area** from a fixed list.
+- **Within an area and a category, it joins groups into one family** when a dollar one check put under the first could have been put under the second by another check.
+- **The script adds up each check's parts before taking the median.** Separate items, a count error against a price error, and anything across categories stay apart.
+
+Both sets were then merged again from scratch, by fresh mergers that could not see the earlier merges:
+
+| | Set A | Set B |
+|---|---|---|
+| Families formed | lighting wiring (rework + 0-10V) | lighting wiring (rework + 0-10V); branch home runs (EMT + voltage-drop upsizing) |
+| Lighting wiring | +$16.3k (was +$21.6k) | +$13.9k |
+| Merged midpoint gap | +11.4% (was +12.1%) | +10.4% (was +10.1%) |
+| Merged proven-only gap | +1.1% | +3.3% |
+
+The two merged midpoints now sit **1.0 point apart** (down from 1.9).
+
+**What still moves the number** is sub-budget prices, which are judgment:
+- **Fire alarm:** +$13.3k in A, +$6.1k in B.
+- **AV:** +$6.0k in A, +$12.1k in B.
+- **Project management hours:** +$11.1k in A, +$8.9k in B. This also flips the Labor grade either side of the 1% line.
+
+The proven-only gaps differ by about two points because some proven misses were found by only one check in a set. In set B, only one check proved the MC limit from Addendum 3.
 
 **Each merged midpoint is higher than every single check in its set.** This is by design: a missing item any one check proves, and the merger confirms in the documents, is kept. No single check finds them all. The earlier merged result (+8.4%) came from checks run on an older version of the instructions, so it is not compared here.
 
 **Still open:**
-- **Grouping.** The merger should split or join related findings the same way every time (for example, lighting rework and 0-10V wire), so a finding's price does not depend on how it was grouped.
 - **Price anchoring.** Judgment prices would steady further if they were anchored to the firm's price book and past bids instead of the checkers' own judgment.
 
 ## Not built yet

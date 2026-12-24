@@ -37,6 +37,14 @@ Two findings are the same finding when they are about the same scope or price qu
 - If a check says it did not check the line a Judgment group is about, list it in the group's `not_checked_by`. Otherwise its silence counts as a $0 vote.
 - Give each group one plain title, its category (by root cause, using the bid-checker's category table), and a `conflict` flag if it rests on documents that disagree.
 
+**Join groups on the same work into one family.** Checks often split one piece of work differently: one puts most of the lighting wiring under "circuit rework", another under "0-10V wire". If each piece is priced on its own and the pieces are added up, the price depends on where each check drew the line, not on the drawings. So, after grouping:
+1. Give every group one **work area** from this list: service and gear; feeders; generator and transfer; branch power and devices; equipment connections; lighting fixtures; lighting wiring and controls; wiring method; site; demolition and temporary; fire alarm; data; AV; security and video; access control; other systems; labor and supervision; job expenses; bid-day terms; markups and math; VE and alternates; disclosure.
+2. Within one work area and one category, ask of every pair of groups: **could a dollar one check put under the first have been put under the second by another check?** It could whenever both change the same runs, circuits, fixtures, rows or sub budget. If yes, give both the same `family` (a short key such as `"lighting-wiring"`) and a `family_title`. The script adds each check's parts together before pricing.
+3. Groups that are separate items keep their own family, even in the same area: a missing crane and missing spare conduits are two items; so are "the NVR is missing" and "the camera count is wrong". Joining them would let one check's silence hide the other's find.
+4. A family never crosses categories. A count error and a unit-price error on the same line stay apart: one is category 2, the other category 4, and their dollars do not overlap.
+
+In "Where the checks disagreed", list every family you formed, its parts, and one line on why the parts overlap. List any pair in the same area and category you kept apart, and why.
+
 ### 3. Settle the kind, and verify what only some checks proved
 A group's kind is the kind most of its members used. Where members disagree:
 - **Some checks call it Proven and others Judgment, or only some checks found a Proven miss at all:** open the evidence the Proven members cite and read it yourself. If the document clearly settles it, the group is Proven (or Proven scope / Judgment price). If you cannot confirm it, the group is Judgment, and you say why. Never make something Proven that no check proved.
@@ -44,13 +52,13 @@ A group's kind is the kind most of its members used. Where members disagree:
 - **Blocking issues:** keep one only after you verify it in the documents or the bid. Mark a passed bid date with `"bid_date": true`.
 
 ### 4. Write merge-input.json and run the script
-Put the groups, each with its members' low, central, high and proven-low amounts exactly as the checks gave them, into `merge-input.json` in the format in the script's docstring. Also add each check's not-checked categories and the verified blocking issues. Run the script. Do not adjust its output.
+Put the groups, each with its members' low, central, high and proven-low amounts exactly as the checks gave them, and each group's `area`, `family` and `family_title`, into `merge-input.json` in the format in the script's docstring. Also add each check's not-checked categories and the verified blocking issues. Run the script. Do not adjust its output.
 
 ### 5. Write the merged report
 Write `MERGED-CHECK.md` (where the caller says) in plain construction language:
 1. **Verdict:** the script's verdict, range, midpoint gap and proven-only gap, and how many checks were merged. Then each check's own verdict and midpoint gap on one line each, so the spread is visible.
 2. **Scorecard:** the script's grades.
-3. **Changes to make:** every group, largest central effect first: the change, the workbook location, the evidence, the merged effect (low / central / high), the kind, and "found by N of M checks". Findings that every check made come first among equals: they are the most solid. Do not show this as a percentage.
+3. **Changes to make:** every group, largest central effect first (a family is one row, with its parts listed under it): the change, the workbook location, the evidence, the merged effect (low / central / high), the kind, and "found by N of M checks". Findings that every check made come first among equals: they are the most solid. Do not show this as a percentage.
 4. **Where the checks disagreed:** each group where the kind or the price differed widely between checks, what each said, and how you settled it (step 3).
 5. **Heavy-side risk:** the union of the checks' heavy-side lists.
 6. **Value engineering and alternates:** each option's checked saving from every check, the median, and whether it is allowed. Where the checks disagree on whether it is allowed, read the cited section and say which is right.

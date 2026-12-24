@@ -1,6 +1,6 @@
 # The bid checker: a second estimator who did not write the bid
 
-Written 2026-12-23.
+Written 2026-12-23. Updated 2026-12-24 with the repeatability test of the merged check.
 
 ## Why
 
@@ -104,8 +104,33 @@ The conflict rule (center a document conflict on the more costly reading) did wh
 
 The merger read the cited documents for every Proven finding the second check had passed over, and each one held. That check's "Accurate" was wrong. Price judgments landed at the median, so the generator, AV and Cat 6A outliers were damped.
 
+**Repeatability of the merged check.** Six new checkers ran on the same TSC bid, blind to each other and to every earlier check, in two sets of three. Each set was merged on its own.
+
+| | Set A | Set B |
+|---|---|---|
+| Single checks, midpoint gap | +5.3%, +11.3%, +10.9% | +7.6%, +7.5%, +9.5% |
+| Merged verdict | Light | Light |
+| Merged range | $781,757 / $936,231 / $1,131,845 | $791,270 / $920,075 / $1,201,267 |
+| Merged midpoint gap | +12.1% | +10.1% |
+| Merged proven-only gap | +1.5% | +3.0% |
+
+- **The verdict held.** All six single checks and both merges say Light.
+- **The midpoints sit 1.9 points apart,** inside the ±3% tolerance. The three single checks before merging was introduced spread over 11 points.
+- **8 of 9 category grades match.** The exception is Labor: Needs work in A, Sound in B. Both sets put labor findings on the light side; A's came to 2.0% of the bid and B's to 0.8%, either side of the 1% line.
+- **The top findings match, at nearly the same price:**
+  - MC above ceilings: +$23.0k against +$22.2k.
+  - Access control priced for 13 doors when the schedule shows 8: −$21.8k against −$21.4k.
+  - New circuits for the 18 replaced air handlers and condensing units: +$16.0k against +$15.7k.
+  - The NVR and licenses: found 3 of 3 in both sets.
+
+**What still moves the number:**
+- **How a finding is grouped.** Set A carried lighting branch rework and 0-10V wire as two lines, +$21.6k together. Set B carried them as one line, +$13.9k.
+- **Sub-budget judgments.** Fire alarm came to +$13.3k in A and +$6.1k in B. AV came to +$6.0k in A and +$12.1k in B. Each fire alarm and AV pair roughly offsets.
+
+**Each merged midpoint is higher than every single check in its set.** This is by design: a missing item any one check proves, and the merger confirms in the documents, is kept. No single check finds them all. The earlier merged result (+8.4%) came from checks run on an older version of the instructions, so it is not compared here.
+
 **Still open:**
-- **Repeatability of the merged check** has not been measured. That needs two separate merged checks of the same bid, six checkers in all.
+- **Grouping.** The merger should split or join related findings the same way every time (for example, lighting rework and 0-10V wire), so a finding's price does not depend on how it was grouped.
 - **Price anchoring.** Judgment prices would steady further if they were anchored to the firm's price book and past bids instead of the checkers' own judgment.
 
 ## Not built yet
